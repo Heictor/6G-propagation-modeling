@@ -38,7 +38,24 @@ if place == "Tokyo"
     filename = "Tokyo.osm";
     latROILim = [35.68280 35.69460]; % CORRECT: Ascending (Min to Max)
     lonROILim = [139.72856 139.75384];  
-    % Add other places here as needed...
+elseif place == "Chicago" 
+    filename = "chicago.osm";
+    latROILim = [41.8781 41.8845 ];
+    lonROILim = [-87.6354 -87.6279];
+elseif place == "Taquaral" 
+    filename = "Taquaral.osm";
+    latROILim = [-22.8889100 -22.8621400 ];
+    lonROILim = [-47.0768900 -47.0263300];
+elseif place == "Unicamp"
+    filename = "Unicamp.osm";
+    latROILim = [ -22.8441400 -22.7905800];  
+    lonROILim = [-47.1114300 -47.0103300];
+elseif place == "Shinjuku"
+    filename = "Shinjuku.osm";
+    latROILim = [35.701246 35.707144 ];  
+    lonROILim = [139.694778 139.707416]; 
+else
+    error("Place not recognized");
 end
 
 % Create RegionOfInterest instance
