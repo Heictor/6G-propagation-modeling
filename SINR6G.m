@@ -28,7 +28,7 @@ txArraySize = [4 4];
 rxArraySize = [2 2];    
 rng("default");         
 
-place = "Tokyo";
+place = "Chicago";
 
 % --- NEW: Define Base Filename Here ---
 baseFilename = place + "_" + numberUEs + "UEs";
