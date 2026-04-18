@@ -17,8 +17,8 @@ end
 % Extract location name from ROI data (assuming it's stored or derive from folder)
 % For this example, we'll try to extract from the filename or set manually
 % You should set this based on your SINR6G.m configuration
-locationName = "AvenidaPaulista";  % CHANGE THIS to match your simulation location
-numberUEs = 2000;        % CHANGE THIS to match your simulation
+locationName = "Tokyo";  % CHANGE THIS to match your simulation location
+numberUEs = 4000;        % CHANGE THIS to match your simulation
 
 % Create location-specific subdirectories
 baseFilename = sprintf('%s_%d', locationName, numberUEs);

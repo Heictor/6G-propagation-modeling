@@ -57,7 +57,7 @@ if ~exist(dataDir, 'dir'), mkdir(dataDir); end
 % --------------------------------------
 
 %% 2. Specify System Parameters
-numberUEs = 2000;        
+numberUEs = 4000;        
 fc = 14e9;              % 14 GHz
 PtxdBm = 40;            
 PtxInterfdBm = 43;      
@@ -69,7 +69,7 @@ txArraySize = [4 4];
 rxArraySize = [2 2];    
 rng("default");         
 
-place = "AvenidaPaulista";
+place = "Tokyo";
 
 % --- NEW: Define Base Filename Here ---
 baseFilename = place + "_" + numberUEs + "UEs";
