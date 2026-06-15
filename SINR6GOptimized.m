@@ -179,11 +179,14 @@ lambda = physconst("LightSpeed")/fc;
 txArray = phased.URA(Size=txArraySize,ElementSpacing=0.5*lambda);
 PtxW = db2pow(PtxdBm-30);
 
+txHeight = 30; % meters (example macro/pole height)
+
 tx = txsite(Latitude=gNBLatLon(1),Longitude=gNBLatLon(2), ...
     TransmitterPower=PtxW, ...
     TransmitterFrequency=fc, ...
     Antenna=txArray, ...
-    AntennaAngle=[90; 0]);
+    AntennaAngle=[90; 0], ...
+    AntennaHeight=txHeight);
 show(tx)
 
 %% 9. Generate UE Locations & Coverage
@@ -199,7 +202,11 @@ catch
 end
 
 %% 10. Create UEs & Ray Tracing
-rx = rxsite(Latitude=ueLocations(:,1),Longitude=ueLocations(:,2),AntennaAngle=[0; 0]);
+ueHeights = 30 * ones(1,numberUEs); % or random drone heights
+rx = rxsite(Latitude=ueLocations(:,1),  ...
+            Longitude=ueLocations(:,2), ...
+            AntennaAngle=[0; 0], ...
+            AntennaHeight=ueHeights);
 nUEs = length(rx);
 for n = 1:nUEs
     rx(n).Antenna = phased.URA(Size=rxArraySize,ElementSpacing=0.5*lambda);
@@ -217,6 +224,72 @@ tic;
 rays = raytrace(tx,rx,pm);
 perfStats.rayTracingTime = toc;
 fprintf('✓ Ray Tracing: %.2f seconds\n', perfStats.rayTracingTime);
+
+%% ---- Ray plots ----
+
+% 1) Minimal plot for a single UE's rays
+% ueToPlot = 1;  % pick any UE index you want (1..nUEs)
+% 
+% if ueToPlot <= numel(rays) && ~isempty(rays{ueToPlot})
+%     %figure("Name","Ray Tracing Paths (Single UE)");
+%     plot(rays{ueToPlot});
+%     title(sprintf("Rays: tx -> UE #%d", ueToPlot));
+% else
+%     warning("No rays found for UE #%d (empty rays cell).", ueToPlot);
+% end
+
+% 2) Multiple UEs subset plot (balanced by path loss)
+% Instead of a purely random subset, sample UEs from three bins:
+%   - Best:  PathLoss < 85 dB
+%   - Mid:   85 <= PathLoss <= 105 dB
+%   - Worst: PathLoss > 105 dB (including Inf)
+%
+% Each UE is binned by its best available path loss:
+%   lossMetric(k) = min([rays{k}.PathLoss])
+% (Swap min -> median/mean if you want "typical" behavior.)
+
+lossBestMax = 85;
+lossMidMax  = 105;
+
+totalToPlot = 21;                 % total UEs to plot (target)
+perBin = ceil(totalToPlot/3);     % target per bin
+
+lossMetric = inf(numel(rays),1);
+for k = 1:numel(rays)
+    if ~isempty(rays{k})
+        pl = [rays{k}.PathLoss];
+        lossMetric(k) = min(pl);
+    end
+end
+
+idxBest  = find(lossMetric < lossBestMax);
+idxMid   = find(lossMetric >= lossBestMax & lossMetric <= lossMidMax);
+idxWorst = find(lossMetric > lossMidMax); % includes Inf
+
+sampleN = @(idx, N) idx(randperm(numel(idx), min(N, numel(idx))));
+
+selBest  = sampleN(idxBest,  perBin);
+selMid   = sampleN(idxMid,   perBin);
+selWorst = sampleN(idxWorst, perBin);
+
+idxToPlot = unique([selBest; selMid; selWorst], "stable");
+
+fprintf("Balanced sample: best=%d, mid=%d, worst=%d (total=%d)\n", ...
+    numel(selBest), numel(selMid), numel(selWorst), numel(idxToPlot));
+
+hold on;
+plottedCount = 0;
+for ii = 1:numel(idxToPlot)
+    k = idxToPlot(ii);
+    if ~isempty(rays{k})
+        plot(rays{k}, "Map", viewer);
+        plottedCount = plottedCount + 1;
+    end
+end
+
+title(sprintf("Rays plotted for %d/%d selected UEs", plottedCount, numel(idxToPlot)));
+hold off;
+%% ------------------------
 
 %% 11. GPU-Accelerated Signal Processing & Precoding
 fprintf('\n========================================\n');
@@ -327,6 +400,8 @@ catch
 end
 perfStats.visualizationTime = toc;
 fprintf('✓ Visualization: %.2f seconds\n', perfStats.visualizationTime);
+
+
 %% Performance Summary & Report
 perfStats.totalTime = toc; % Total time from start
 fprintf('\n========================================\n');
