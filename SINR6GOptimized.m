@@ -220,10 +220,56 @@ pm = propagationModel("raytracing", ...
 fprintf('\n========================================\n');
 fprintf('PHASE 1: RAY TRACING\n');
 fprintf('========================================\n');
+% --- Performance improvement: batched parallel ray tracing (keeps realism) ---
+% Motivation:
+% - A single raytrace(tx, rx, pm) call may not saturate all CPU cores.
+% - Splitting receivers into batches and tracing them in parfor introduces
+%   task-level parallelism and typically reduces wall-clock time.
+%
+% Tuning:
+% - batchSize: try 50/100/200/500 depending on RAM and overhead.
+% - NumWorkers: use as many as practical for your CPU/license.
+%
+% NOTE: This preserves MaxNumReflections/MaxNumDiffractions and geometry.
+
+% Ensure parallel pool is running
+poolobj = gcp('nocreate');
+if isempty(poolobj)
+    numCores = feature('numcores');
+    parpool('local', numCores);
+end
+
+batchSize = 200; % <-- TUNE THIS
+numBatches = ceil(nUEs / batchSize);
+rays = cell(nUEs, 1);
+
+% Avoid repeatedly broadcasting heavy objects into workers
+txConst = parallel.pool.Constant(tx);
+pmConst = parallel.pool.Constant(pm);
+
 tic;
-rays = raytrace(tx,rx,pm);
+% NOTE (parfor variable classification):
+% Assigning a variable-length slice like rays(i1:i2) inside parfor can cause
+% "Unable to classify variable" errors. Instead, each worker writes its
+% output to a fixed-index cell, then we stitch results afterwards.
+raysBatches = cell(numBatches, 1);
+parfor b = 1:numBatches
+    i1 = (b - 1) * batchSize + 1;
+    i2 = min(b * batchSize, nUEs);
+    rxBatch = rx(i1:i2);
+
+    raysBatch = raytrace(txConst.Value, rxBatch, pmConst.Value);
+    raysBatches{b} = raysBatch(:);
+end
+
+% Stitch batches back into the full rays cell array (serial, fast)
+for b = 1:numBatches
+    i1 = (b - 1) * batchSize + 1;
+    i2 = min(b * batchSize, nUEs);
+    rays(i1:i2) = raysBatches{b};
+end
 perfStats.rayTracingTime = toc;
-fprintf('✓ Ray Tracing: %.2f seconds\n', perfStats.rayTracingTime);
+fprintf('✓ Ray Tracing (batched parfor): %.2f seconds\n', perfStats.rayTracingTime);
 
 %% ---- Ray plots ----
 
@@ -392,12 +438,137 @@ catch
     saveas(FigSINR, fullfile(figsDir, baseFilename + "_SINRMap.fig"));
 end
 
-% 2. Save Site Viewer Session (Data)
+% 2. Save a REOPENABLE VIEWER RECIPE (supported for your siteviewer class)
+% Your siteviewer object does not support save(viewer, ...). Instead we store:
+% - OSM file used to build the scene
+% - camera parameters (so the view reopens identical)
+% - indices of the ray-tracing subset (so we can rerun only that subset later)
+% - UE locations (so we rebuild rx sites for the exact same points)
+viewerDir = fullfile(resultsDir, 'ViewerSessions', char(place), num2str(numberUEs));
+if ~exist(viewerDir, 'dir'), mkdir(viewerDir); end
+
+viewerRecipeFile = fullfile(viewerDir, 'siteviewer_recipe.mat');
+
+viewerRecipe = struct();
+viewerRecipe.place = place;
+viewerRecipe.numberUEs = numberUEs;
+viewerRecipe.fc = fc;
+viewerRecipe.latROILim = latROILim;
+viewerRecipe.lonROILim = lonROILim;
+% Store OSM path as project-relative (folder is stable inside the repo)
+viewerRecipe.osmFile = fullfile('.\\Resources\\OpenStreetMaps\\', char(filename));
+viewerRecipe.basemap = "openstreetmap";
+viewerRecipe.savedAt = datetime;
+
+% Save the subset indices we plotted (defined above in the balanced-sample plotting section)
+viewerRecipe.raySubsetIdx = idxToPlot;
+
+% Save UE locations so the subset receivers can be rebuilt exactly
+viewerRecipe.ueLocations = ueLocations;
+
+% Camera (functions exist for your class: campos/camheight/camheading/campitch/camroll)
+viewerRecipe.campos    = campos(viewer);
+viewerRecipe.camheight = camheight(viewer);
+viewerRecipe.heading   = camheading(viewer);
+viewerRecipe.pitch     = campitch(viewer);
+viewerRecipe.roll      = camroll(viewer);
+
 try
-    save(viewer, fullfile(dataDir, baseFilename + "_SiteViewer.sto"));
-catch
-    warning("Could not save Site Viewer session.");
+    save(viewerRecipeFile, 'viewerRecipe');
+    fprintf('✓ Site Viewer recipe saved: %s\n', viewerRecipeFile);
+catch ME
+    warning('Could not save Site Viewer recipe (%s): %s', class(ME), char(ME.message));
 end
+
+% To reopen later, rerun rays only for the subset, and export a dynamic ray video:
+%   Use a STANDALONE script file (no function call needed).
+%   Create a new file in your project root named:
+%       open_saved_siteviewer_with_rays.m
+%   and paste the script template below.
+%   Then you can run it directly (F5 / Run).
+%
+% -------------------- Replay script (standalone) --------------------
+% %%%% FILE: open_saved_siteviewer_with_rays.m %%%%
+% close all; clear; clc
+%
+% % (1) Locate the saved recipe (stable path)
+% viewerRecipeFile = fullfile('Results','ViewerSessions','Tokyo','4000','siteviewer_recipe.mat');
+%
+% % (Optional) Video output
+% outVideoFile = fullfile('Results','ViewerSessions','Tokyo','4000','raytrace_replay.mp4');
+%
+% S = load(viewerRecipeFile, "viewerRecipe");
+% R = S.viewerRecipe;
+%
+% % (2) Recreate viewer from OSM (interactive)
+% viewer = siteviewer(Basemap=R.basemap, Buildings=R.osmFile);
+%
+% % (3) Restore camera
+% campos(viewer, R.campos);
+% camheight(viewer, R.camheight);
+% camheading(viewer, R.heading);
+% campitch(viewer, R.pitch);
+% camroll(viewer, R.roll);
+% drawnow;
+%
+% % (4) Recreate tx/rx for subset and rerun raytrace only for subset
+% fc = R.fc;
+% lambda = physconst('LightSpeed')/fc;
+%
+% txArraySize = [4 4];
+% rxArraySize = [2 2];
+%
+% gNBLatLon = [mean(R.latROILim) mean(R.lonROILim)];
+% txHeight = 30;
+%
+% PtxdBm = 40;
+% PtxW = db2pow(PtxdBm - 30);
+%
+% txArray = phased.URA(Size=txArraySize, ElementSpacing=0.5*lambda);
+% tx = txsite(Latitude=gNBLatLon(1), Longitude=gNBLatLon(2), ...
+%     TransmitterPower=PtxW, TransmitterFrequency=fc, ...
+%     Antenna=txArray, AntennaAngle=[90; 0], AntennaHeight=txHeight);
+%
+% idx = R.raySubsetIdx(:);
+% subsetLoc = R.ueLocations(idx, :);
+% ueHeights = 30 * ones(size(subsetLoc,1), 1);
+%
+% rx = rxsite(Latitude=subsetLoc(:,1), Longitude=subsetLoc(:,2), ...
+%     AntennaAngle=[0; 0], AntennaHeight=ueHeights);
+% for k = 1:numel(rx)
+%     rx(k).Antenna = phased.URA(Size=rxArraySize, ElementSpacing=0.5*lambda);
+% end
+%
+% pm = propagationModel('raytracing', MaxNumReflections=3, MaxNumDiffractions=1);
+% raysSubset = raytrace(tx, rx, pm);
+%
+% % (5) Dynamic drawing + video
+% v = VideoWriter(outVideoFile, 'MPEG-4');
+% v.FrameRate = 10;
+% v.Quality = 95;
+% open(v);
+%
+% fig = gcf; % best-effort capture
+%
+% clearMap(viewer);
+% for i = 1:numel(raysSubset)
+%     if ~isempty(raysSubset{i})
+%         plot(raysSubset{i}, 'Map', viewer);
+%         drawnow;
+%         for f = 1:3
+%             frame = getframe(fig);
+%             writeVideo(v, frame);
+%         end
+%     end
+% end
+% for f = 1:v.FrameRate
+%     frame = getframe(fig);
+%     writeVideo(v, frame);
+% end
+% close(v);
+% fprintf('✓ Replay saved: %s\n', outVideoFile);
+% %%%% END FILE %%%%
+% -------------------------------------------------------------------
 perfStats.visualizationTime = toc;
 fprintf('✓ Visualization: %.2f seconds\n', perfStats.visualizationTime);
 
