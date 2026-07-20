@@ -627,40 +627,59 @@ function ydBm = W2dBm(yW)
 end
 
 function H = calculateChannelMatrix_optimized(carrier, tx, rx, rays, useGPU)
-    % GPU-accelerated and parallelized channel matrix calculation
-    % Uses batching and parallel processing for improved performance
-    
+% calculateChannelMatrix_optimized
+% Fix: avoid GPU work inside PARFOR (prevents GPU contention across workers).
+% Strategy:
+%   - PARFOR does CPU-only channel estimation (produces hest).
+%   - Large hest tensors are returned to client in a cell array.
+%   - Client performs batched GPU mean-reduction (one/few big kernels).
+%
+% Notes:
+%   - Preserves your original math: squeeze(mean(hest,[1 2])).
+%   - If some UEs produce different-sized hest, the GPU batching block will
+%     fail at cat(...). If that happens, tell me the sizes and I'll adapt it.
+
     ofdmInfo = nrOFDMInfo(carrier);
     fs = ofdmInfo.SampleRate;
-    
+
     nTx = prod(tx.Antenna.Size);
     nRx = prod(rx(1).Antenna.Size);
     PtxPerAnt = tx.TransmitterPower / nTx;
-    
+
     nUEs = length(rx);
     H = zeros(nRx, nTx, nUEs);
-    
+
     % Batch processing to manage memory
     batchSize = 100; % Process 100 UEs at a time
     numBatches = ceil(nUEs / batchSize);
-    
+
     fprintf('Processing %d UEs in %d batches...\n', nUEs, numBatches);
-    
+
+    % Threshold for deciding whether we defer reduction to GPU on client
+    bigHestThresh = 1e5;
+
+    % GPU reduction batch size (tune based on GPU RAM; RTX 3060 Ti: start 4~16)
+    gpuBatchSize = 8;
+
     for batchIdx = 1:numBatches
         startIdx = (batchIdx - 1) * batchSize + 1;
-        endIdx = min(batchIdx * batchSize, nUEs);
+        endIdx   = min(batchIdx * batchSize, nUEs);
         batchIndices = startIdx:endIdx;
-        
+
         fprintf('  Batch %d/%d (UEs %d-%d)...\n', batchIdx, numBatches, startIdx, endIdx);
-        
+
         % Parallel processing within batch
-        H_batch = zeros(nRx, nTx, length(batchIndices));
-        
+        nb = length(batchIndices);
+        H_batch = zeros(nRx, nTx, nb);
+
         % Create local copies for parfor to avoid broadcast variable issues
         rays_local = rays(batchIndices);
-        rx_local = rx(batchIndices);
-        
-        parfor idx = 1:length(batchIndices)
+        rx_local   = rx(batchIndices);
+
+        % Store only the "large" hest tensors for client-side GPU reduction
+        hestStore = cell(1, nb);
+
+        parfor idx = 1:nb
             if ~isempty(rays_local{idx})
                 try
                     % Create channel object
@@ -670,36 +689,72 @@ function H = calculateChannelMatrix_optimized(carrier, tx, rx, rays, useGPU)
                     ch.NormalizeChannelOutputs = false;
                     ch.ChannelFiltering = false;
                     ch.NumSamples = sum(ofdmInfo.SymbolLengths(1:14));
-                    
+
                     cir = ch();
                     chInfo = ch.info();
                     pathFilters = chInfo.ChannelFilterCoefficients;
                     K = ofdmInfo.Nfft.^2 / (carrier.NSizeGrid * 12);
-                    
+
                     % Channel estimation
                     hest = sqrt(nTx) * sqrt(PtxPerAnt) * sqrt(K) * ...
                            nrPerfectChannelEstimate(carrier, cir, pathFilters.');
-                    
-                    % GPU acceleration for averaging if enabled
-                    if useGPU && numel(hest) > 1e5
-                        hest_gpu = gpuArray(hest);
-                        H_batch(:, :, idx) = gather(squeeze(mean(hest_gpu(:,:,:,:), [1 2])));
+
+                    % --- KEY FIX: NO GPU WORK INSIDE PARFOR ---
+                    if useGPU && numel(hest) > bigHestThresh
+                        % Defer mean-reduction to client GPU in batches
+                        hestStore{idx} = hest;
                     else
-                        H_batch(:, :, idx) = squeeze(mean(hest(:,:,:,:), [1 2]));
+                        % Small tensors: reduce on CPU in worker (cheap)
+                        H_batch(:, :, idx) = squeeze(mean(hest, [1 2]));
                     end
+
                 catch ME
                     warning('Channel calculation failed for batch UE %d: %s', idx, ME.message);
                 end
             end
         end
-        
+
+        % --- Client-side GPU mean-reduction (batched) ---
+        if useGPU
+            for b = 1:gpuBatchSize:nb
+                j1 = b;
+                j2 = min(b + gpuBatchSize - 1, nb);
+                jdx = j1:j2;
+
+                % Only process indices where hestStore is non-empty
+                valid = ~cellfun(@isempty, hestStore(jdx));
+                if ~any(valid)
+                    continue;
+                end
+                jdx = jdx(valid);
+
+                % Stack into one tensor so GPU does one/few large reductions
+                % hest dims are expected consistent across UEs:
+                %   hest: [Nsc x Nsym x nRx x nTx]
+                Hb = cat(5, hestStore{jdx});      % [Nsc x Nsym x nRx x nTx x nUEbatch]
+                Hb_gpu = gpuArray(Hb);
+
+                % Mean over dimensions 1 and 2 (same as your original)
+                Hm_gpu = mean(Hb_gpu, [1 2]);     % [1 x 1 x nRx x nTx x nUEbatch]
+
+                % Convert to [nRx x nTx x nUEbatch]
+                Hm = gather(squeeze(Hm_gpu));
+
+                % Write back
+                H_batch(:, :, jdx) = Hm;
+
+                % Free GPU memory
+                clear Hb Hb_gpu Hm_gpu Hm;
+            end
+
+            % Optional sync every few batches (avoid too-frequent waits)
+            if mod(batchIdx, 5) == 0
+                wait(gpuDevice);
+            end
+        end
+
         % Store batch results
         H(:, :, batchIndices) = H_batch;
-        
-        % Memory cleanup for GPU
-        if useGPU && mod(batchIdx, 5) == 0
-            wait(gpuDevice); % Ensure GPU operations complete
-        end
     end
 end
 

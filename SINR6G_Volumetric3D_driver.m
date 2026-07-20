@@ -5,18 +5,20 @@
 close all; clear; clc
 
 %% Sweep configuration (task spec)
-cities    = ["Tokyo"];
+cities    = ["Tokyo","AvenidaPaulista","Chicago"];
 numberUEs = 2000;                            % N
-heights_m = [1.5 5 10 20 30 50 80 100];      % K = 8
+heights_m = [1.5 5 10 15 20 25 30 40 50 60 70 80 90 100];  % K = 14 (denser grid for realistic volumetric interpolation)
 
 %% Engine options
 params = struct();
-params.seed         = 'default';  % reproducible UE drops per city
-params.useGPU       = [];         % [] = auto-detect GPU
-params.rayBatchSize = 200;        % tune: 50/100/200/500 depending on RAM
-params.exportCSV    = true;       % flattened CSV for Python/ML
-params.makePlots    = true;       % sanity plots per city
-params.resultsDir   = 'Results';
+params.seed             = 'default'; % reproducible UE drops per city
+params.useGPU           = [];        % [] = auto-detect GPU
+params.rayBatchSize     = [];        % [] = auto-size to poolobj.NumWorkers * batchesPerWorker
+params.chanBatchSize    = [];        % [] = auto-size to poolobj.NumWorkers * batchesPerWorker
+params.batchesPerWorker = 4;         % raise for finer CPU load-balancing granularity
+params.exportCSV        = true;      % flattened CSV for Python/ML
+params.makePlots        = true;      % sanity plots per city
+params.resultsDir       = 'Results';
 
 %% DEBUG MODE — uncomment for a fast smoke test before the full run
 % numberUEs = 20;

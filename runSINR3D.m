@@ -1,7 +1,7 @@
 function results = runSINR3D(cityName, numberUEs, heights_m, params)
 %RUNSINR3D Volumetric (3D) SINR dataset generator — Option A (recompute rays per height).
 %
-%   results = runSINR3D("Tokyo", 2000, [1.5 5 10 20 30 50 80 100], params)
+%   results = runSINR3D("Tokyo", 2000, [1.5 5 10 15 20 25 30 40 50 60 70 80 90 100], params)
 %
 %   Fixed parameters (task spec): 14 GHz FR3, ray tracing (3 refl / 1 diffr),
 %   serving gNB at ROI center (30 m, 40 dBm, 4x4 URA), scaled-template
@@ -15,7 +15,9 @@ function results = runSINR3D(cityName, numberUEs, heights_m, params)
 if nargin < 4, params = struct(); end
 params = setDefault(params, 'seed',         'default'); % rng seed -> reproducible UE drops
 params = setDefault(params, 'useGPU',       []);        % [] = auto-detect
-params = setDefault(params, 'rayBatchSize', 200);       % UEs per parallel ray-tracing batch
+params = setDefault(params, 'rayBatchSize',    []);      % [] = auto-size from pool (see GPU & parallel setup)
+params = setDefault(params, 'chanBatchSize',   []);      % [] = auto-size from pool (see GPU & parallel setup)
+params = setDefault(params, 'batchesPerWorker', 4);      % finer batches -> better CPU load-balancing
 params = setDefault(params, 'exportCSV',    true);      % flattened CSV for Python/ML
 params = setDefault(params, 'makePlots',    true);      % sanity plots
 params = setDefault(params, 'resultsDir',   'Results');
@@ -74,6 +76,21 @@ if isempty(poolobj)
     parpool('local', feature('numcores'));
     poolobj = gcp();
 end
+
+% Auto-size batches relative to the ACTUAL pool size instead of a fixed
+% constant: a fixed batch size can leave workers idle when it doesn't
+% divide evenly across however many cores this machine has, and ~4
+% batches per worker gives the scheduler enough granularity to
+% load-balance UEs/batches of uneven cost.
+if isempty(params.rayBatchSize)
+    params.rayBatchSize = max(10, ceil(N / (poolobj.NumWorkers * params.batchesPerWorker)));
+end
+if isempty(params.chanBatchSize)
+    params.chanBatchSize = max(10, ceil(N / (poolobj.NumWorkers * params.batchesPerWorker)));
+end
+fprintf('Parallel pool: %d workers | ray batches: %d (size %d) | channel batches: %d (size %d)\n', ...
+    poolobj.NumWorkers, ceil(N/params.rayBatchSize), params.rayBatchSize, ...
+    ceil(N/params.chanBatchSize), params.chanBatchSize);
 
 perfStats = struct();
 perfStats.useGPU     = useGPU;
@@ -143,6 +160,15 @@ minPathLoss_dB   = Inf(N, K);
 txConst = parallel.pool.Constant(tx);
 pmConst = parallel.pool.Constant(pm);
 
+% ---- NEW: store per-height rays (needed later for signal/LoS/pathloss) ----
+raysPerHeight = cell(K,1);
+
+% ---- NEW: preallocate ONE big channel batch over all heights ----
+% We'll fill H_all(:,:, (k-1)*N + (1:N)) = Hk
+H_all = [];                 % allocate after we know nRx/nTx from first Hk
+nRx = []; nTx = [];
+
+% ---- Pass 1: compute rays + channel matrices for each height (NO pagesvd here) ----
 for k = 1:K
     z = heights_m(k);
     fprintf('\n========================================\n');
@@ -177,21 +203,73 @@ for k = 1:K
     end
     rayTime = toc(tRay);
 
-    % (3) Channel matrix + SVD precoding weights (RECOMPUTED per height)
+    % Store rays for later (signal power + LoS/pathloss)
+    raysPerHeight{k} = rays;
+
+    % (3) Channel matrix (RECOMPUTED per height)  -- still per-height
     tCh = tic;
-    H = calculateChannelMatrix_optimized(carrier, tx, rx, rays, useGPU);
+    Hk = calculateChannelMatrix_optimized(carrier, tx, rx, rays, useGPU, params.chanBatchSize);
     chTime = toc(tCh);
 
-    tSvd = tic;
-    if useGPU
-        H_gpu = gpuArray(H);
-        [Wrx_g, ~, Wtx_g] = pagesvd(H_gpu);
-        Wrx = gather(Wrx_g); Wtx = gather(Wtx_g);
-        clear H_gpu Wrx_g Wtx_g;
-    else
-        [Wrx, ~, Wtx] = pagesvd(H);
+    % Allocate H_all after first height once we know dimensions
+    if isempty(H_all)
+        nRx = size(Hk,1);
+        nTx = size(Hk,2);
+        H_all = zeros(nRx, nTx, N*K, 'like', Hk);
     end
-    svdTime = toc(tSvd);
+
+    % Pack into the big batch
+    idx = (k-1)*N + (1:N);
+    H_all(:,:, idx) = Hk;
+
+    % Log times (svdTime filled later)
+    perfStats.perHeight(k) = struct('height_m', z, ...
+        'rayTracingTime', rayTime, 'channelMatrixTime', chTime, ...
+        'svdTime', NaN, 'signalPowerTime', NaN, ...
+        'interferenceTime', NaN);
+
+    fprintf('✓ h=%.1fm pass1 done | ray %.1fs, ch %.1fs\n', z, rayTime, chTime);
+end
+
+% ---- NEW: One batched SVD call across ALL heights (and all UEs) ----
+tSvdAll = tic;
+if useGPU
+    H_gpu = gpuArray(H_all);
+    [Wrx_g_all, ~, Wtx_g_all] = pagesvd(H_gpu);
+    Wrx_all = gather(Wrx_g_all);
+    Wtx_all = gather(Wtx_g_all);
+    clear H_gpu Wrx_g_all Wtx_g_all;
+else
+    [Wrx_all, ~, Wtx_all] = pagesvd(H_all);
+end
+svdTimeAll = toc(tSvdAll);
+
+% Distribute/record SVD time (total + per-height field)
+perfStats.svdTimeAll = svdTimeAll;
+for k = 1:K
+    perfStats.perHeight(k).svdTime = svdTimeAll / K;  % simple attribution
+end
+fprintf('\n✓ One-shot SVD complete | total svd %.2fs | batch pages = %d\n', svdTimeAll, N*K);
+
+% ---- Pass 2: compute signal/interference/SINR per height using sliced weights ----
+for k = 1:K
+    z = heights_m(k);
+
+    % Rebuild rx again (cheap compared to ray tracing)
+    rx = rxsite(Latitude=ueLocations(:,1), ...
+                Longitude=ueLocations(:,2), ...
+                AntennaAngle=[0; 0], ...
+                AntennaHeight=z*ones(1, N));
+    for n = 1:N
+        rx(n).Antenna = phased.URA(Size=rxArraySize, ElementSpacing=0.5*lambda);
+    end
+
+    rays = raysPerHeight{k};
+    idx = (k-1)*N + (1:N);
+
+    % Slice weights for this height
+    Wrx = Wrx_all(:,:, idx);
+    Wtx = Wtx_all(:,:, idx);
 
     % (4) Signal power (RECOMPUTED per height)
     tSig = tic;
@@ -201,7 +279,7 @@ for k = 1:K
     % (5) Interference (RECOMPUTED per height)
     tInt = tic;
     interfPowerdBm = zeros(N, numInterf);
-    parfor n = 1:numInterf
+    for n = 1:numInterf
         interfPowerdBm(:, n) = sigstrength(rx, txInterf(n), pm);
     end
     ueInterfPowerW = sum(dBm2W_local(interfPowerdBm), 2);
@@ -222,13 +300,11 @@ for k = 1:K
         end
     end
 
-    % Per-height performance log
-    perfStats.perHeight(k) = struct('height_m', z, ...
-        'rayTracingTime', rayTime, 'channelMatrixTime', chTime, ...
-        'svdTime', svdTime, 'signalPowerTime', sigTime, ...
-        'interferenceTime', intTime);
-    fprintf('✓ h=%.1fm done | ray %.1fs, ch %.1fs, svd %.2fs, sig %.1fs, interf %.1fs\n', ...
-        z, rayTime, chTime, svdTime, sigTime, intTime);
+    % Update performance log
+    perfStats.perHeight(k).signalPowerTime = sigTime;
+    perfStats.perHeight(k).interferenceTime = intTime;
+
+    fprintf('✓ h=%.1fm pass2 done | sig %.1fs, interf %.1fs\n', z, sigTime, intTime);
 end
 
 perfStats.totalTime = toc(totalTimer);
@@ -317,9 +393,15 @@ end
 % Copied from SINR6G_Optimized.m: these are script-local there and NOT
 % visible to other files, so runSINR3D.m carries its own local copies.
 
-function H = calculateChannelMatrix_optimized(carrier, tx, rx, rays, useGPU)
-    % GPU-accelerated and parallelized channel matrix calculation
-    % Uses batching and parallel processing for improved performance
+function H = calculateChannelMatrix_optimized(carrier, tx, rx, rays, useGPU, batchSize)
+    % Parallelized channel matrix calculation (batched parfor over UEs).
+    % batchSize is auto-sized by the caller from the actual parallel pool
+    % size (poolobj.NumWorkers) instead of a fixed constant, so batches
+    % stay well load-balanced regardless of how many cores this machine has.
+
+    if nargin < 6 || isempty(batchSize)
+        batchSize = 100;
+    end
 
     ofdmInfo = nrOFDMInfo(carrier);
     fs = ofdmInfo.SampleRate;
@@ -331,11 +413,8 @@ function H = calculateChannelMatrix_optimized(carrier, tx, rx, rays, useGPU)
     nUEs = length(rx);
     H = zeros(nRx, nTx, nUEs);
 
-    % Batch processing to manage memory
-    batchSize = 100; % Process 100 UEs at a time
     numBatches = ceil(nUEs / batchSize);
-
-    fprintf('Processing %d UEs in %d batches...\n', nUEs, numBatches);
+    fprintf('Processing %d UEs in %d batches (batch size %d)...\n', nUEs, numBatches, batchSize);
 
     for batchIdx = 1:numBatches
         startIdx = (batchIdx - 1) * batchSize + 1;
@@ -363,19 +442,21 @@ function H = calculateChannelMatrix_optimized(carrier, tx, rx, rays, useGPU)
                     cir = ch();
                     chInfo = ch.info();
                     pathFilters = chInfo.ChannelFilterCoefficients;
-                    K = ofdmInfo.Nfft.^2 / (carrier.NSizeGrid * 12);
+                    Kfft = ofdmInfo.Nfft.^2 / (carrier.NSizeGrid * 12);
 
                     % Channel estimation
-                    hest = sqrt(nTx) * sqrt(PtxPerAnt) * sqrt(K) * ...
+                    hest = sqrt(nTx) * sqrt(PtxPerAnt) * sqrt(Kfft) * ...
                            nrPerfectChannelEstimate(carrier, cir, pathFilters.');
 
-                    % GPU acceleration for averaging if enabled
-                    if useGPU && numel(hest) > 1e5
-                        hest_gpu = gpuArray(hest);
-                        H_batch(:, :, idx) = gather(squeeze(mean(hest_gpu(:,:,:,:), [1 2])));
-                    else
-                        H_batch(:, :, idx) = squeeze(mean(hest(:,:,:,:), [1 2]));
-                    end
+                    % Averaging stays on CPU even when useGPU is true: this
+                    % runs inside a parfor across separate worker PROCESSES,
+                    % and many small per-UE gpuArray transfers from multiple
+                    % processes contend for the same physical GPU -- that's
+                    % typically slower than the equivalent CPU mean() for a
+                    % tensor this size, not a real GPU win. The genuine GPU
+                    % work for this engine is the batched pagesvd(...) call
+                    % over all N UEs at once, done once per height below.
+                    H_batch(:, :, idx) = squeeze(mean(hest(:,:,:,:), [1 2]));
                 catch ME
                     warning('Channel calculation failed for batch UE %d: %s', idx, ME.message);
                 end
@@ -384,11 +465,6 @@ function H = calculateChannelMatrix_optimized(carrier, tx, rx, rays, useGPU)
 
         % Store batch results
         H(:, :, batchIndices) = H_batch;
-
-        % Memory cleanup for GPU
-        if useGPU && mod(batchIdx, 5) == 0
-            wait(gpuDevice); % Ensure GPU operations complete
-        end
     end
 end
 
