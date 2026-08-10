@@ -5,8 +5,8 @@
 close all; clear; clc
 
 %% Sweep configuration (task spec)
-cities    = ["Tokyo","AvenidaPaulista","Chicago"];
-numberUEs = 2000;                            % N
+cities    = ["Tokyo"];
+numberUEs = 4000;                            % N
 heights_m = [1.5 5 10 15 20 25 30 40 50 60 70 80 90 100];  % K = 14 (denser grid for realistic volumetric interpolation)
 
 %% Engine options
