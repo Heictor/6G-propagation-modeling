@@ -5,7 +5,7 @@ close all; clear; clc
 viewerRecipeFile = fullfile('.\Results\ViewerSessions\Tokyo\4000\siteviewer_recipe_1.5_1.5.mat');
 
 % (Optional) Video output
-outVideoFile = fullfile('Results','ViewerSessions','Tokyo','4000','raytrace_replay.mp4');
+outVideoFile = fullfile('Results','ViewerSessions','Tokyo','1000','raytrace_replay.mp4');
 
 S = load(viewerRecipeFile, "viewerRecipe");
 R = S.viewerRecipe;

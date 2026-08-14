@@ -18,8 +18,8 @@
 close all; clear; clc;
 
 %% ---------------- USER CONFIG ----------------
-cityName  = "Tokyo";   % "Tokyo" | "AvenidaPaulista" | "Chicago"
-numberUEs = 2000;
+cityName  = "AvenidaPaulista";   % "Tokyo" | "AvenidaPaulista" | "Chicago"
+numberUEs = 1000;
 
 resultsDir = "Results";
 
