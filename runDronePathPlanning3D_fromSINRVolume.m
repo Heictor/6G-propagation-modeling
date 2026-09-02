@@ -18,7 +18,7 @@
 close all; clear; clc;
 
 %% ---------------- USER CONFIG ----------------
-cityName  = "AvenidaPaulista";   % "Tokyo" | "AvenidaPaulista" | "Chicago"
+cityName  = "Chicago";   % "Tokyo" | "AvenidaPaulista" | "Chicago"
 numberUEs = 1000;
 
 resultsDir = "Results";
@@ -35,7 +35,7 @@ wPF    = 2.0;   % A*-PF / PF field weight
 
 % GPU PF solver config
 gpuPF = struct();
-gpuPF.maxIters        = 60000;
+gpuPF.maxIters        = 6000000;
 gpuPF.stepSize        = 0.35;    % voxel units per iteration (will be clamped)
 gpuPF.goalTol_vox     = 2.0;     % stop when within this distance in voxels
 gpuPF.repulseSigmaVox = [2 2 2]; % smoothing for obstacle repulsion field
