@@ -1,0 +1,419 @@
+--- original/SINR6G.m
++++ src/6g/SINR6G.m
+@@ -4,10 +4,10 @@
+ 
+ %% 1. General Configuration & Paths
+ % Add path to your helper files/resources
+-addpath('.\Resources\OpenStreetMaps\') 
++addpath(sixgRepositoryPath('maps')) 
+ 
+ % --- Create Result Directories ---
+-resultsDir = "Results";
++resultsDir = sixgRepositoryPath('results');
+ figsDir = fullfile(resultsDir, "Figures");
+ dataDir = fullfile(resultsDir, "Data");
+ 
+@@ -59,6 +59,7 @@
+ end
+ 
+ % Create RegionOfInterest instance
++filename = fullfile(sixgRepositoryPath('maps'),filename);
+ ROI = RegionOfInterest(filename,latROILim,lonROILim);
+ 
+ %% 4. Process Building Data (The Modular Fix)
+--- original/SINR6GOptimized.m
++++ src/6g/SINR6GOptimized.m
+@@ -45,10 +45,10 @@
+ 
+ %% 2. General Configuration & Paths
+ % Add path to your helper files/resources
+-addpath('.\Resources\OpenStreetMaps\') 
++addpath(sixgRepositoryPath('maps')) 
+ 
+ % --- Create Result Directories ---
+-resultsDir = "Results";
++resultsDir = sixgRepositoryPath('results');
+ figsDir = fullfile(resultsDir, "Figures");
+ dataDir = fullfile(resultsDir, "Data");
+ 
+@@ -104,6 +104,7 @@
+ end
+ 
+ % Create RegionOfInterest instance
++filename = fullfile(sixgRepositoryPath('maps'),filename);
+ ROI = RegionOfInterest(filename,latROILim,lonROILim);
+ 
+ %% 4. Process Building Data (The Modular Fix)
+@@ -456,7 +457,7 @@
+ viewerRecipe.latROILim = latROILim;
+ viewerRecipe.lonROILim = lonROILim;
+ % Store OSM path as project-relative (folder is stable inside the repo)
+-viewerRecipe.osmFile = fullfile('.\\Resources\\OpenStreetMaps\\', char(filename));
++viewerRecipe.osmFile = char(filename);
+ viewerRecipe.basemap = "openstreetmap";
+ viewerRecipe.savedAt = datetime;
+ 
+@@ -492,10 +493,10 @@
+ % close all; clear; clc
+ %
+ % % (1) Locate the saved recipe (stable path)
+-% viewerRecipeFile = fullfile('Results','ViewerSessions','Tokyo','4000','siteviewer_recipe.mat');
++% viewerRecipeFile = fullfile(sixgRepositoryPath('results'),'ViewerSessions','Tokyo','4000','siteviewer_recipe.mat');
+ %
+ % % (Optional) Video output
+-% outVideoFile = fullfile('Results','ViewerSessions','Tokyo','4000','raytrace_replay.mp4');
++% outVideoFile = fullfile(sixgRepositoryPath('results'),'ViewerSessions','Tokyo','4000','raytrace_replay.mp4');
+ %
+ % S = load(viewerRecipeFile, "viewerRecipe");
+ % R = S.viewerRecipe;
+--- original/SINR6G_Volumetric3D_driver.m
++++ src/6g/SINR6G_Volumetric3D_driver.m
+@@ -18,7 +18,7 @@
+ params.batchesPerWorker = 4;         % raise for finer CPU load-balancing granularity
+ params.exportCSV        = true;      % flattened CSV for Python/ML
+ params.makePlots        = true;      % sanity plots per city
+-params.resultsDir       = 'Results';
++params.resultsDir       = sixgRepositoryPath('results');
+ 
+ %% DEBUG MODE — uncomment for a fast smoke test before the full run
+ % numberUEs = 20;
+--- original/auditDynaSlicerPowerDataset.m
++++ src/6g/auditDynaSlicerPowerDataset.m
+@@ -3,8 +3,8 @@
+ %
+ % Example:
+ %   audit = auditDynaSlicerPowerDataset( ...
+-%       fullfile("Results","Data"), ...
+-%       fullfile("Results","DatasetAudit"));
++%       fullfile(sixgRepositoryPath('results'),"Data"), ...
++%       fullfile(sixgRepositoryPath('results'),"DatasetAudit"));
+ %
+ % Required CSV schema produced by the current volumetric exporter:
+ %   city, ue_id, lat, lon, height_m, sinr_dB
+--- original/freeze_B2_hybrid_results.m
++++ src/6g/freeze_B2_hybrid_results.m
+@@ -4,11 +4,11 @@
+ clc;
+ 
+ sourceRoot = fullfile( ...
+-    "Results", ...
++    sixgRepositoryPath('results'), ...
+     "B2_Hybrid_SVD_DFT");
+ 
+ frozenRoot = fullfile( ...
+-    "Results", ...
++    sixgRepositoryPath('results'), ...
+     "B2_Hybrid_SVD_DFT_Frozen");
+ 
+ %% Safety checks
+@@ -33,8 +33,8 @@
+     "Could not create the frozen copy: %s",copyMessage);
+ 
+ %% Verify relative filenames and file sizes
+-sourceAbsolute = fullfile(string(pwd),sourceRoot);
+-frozenAbsolute = fullfile(string(pwd),frozenRoot);
++sourceAbsolute = string(sourceRoot);
++frozenAbsolute = string(frozenRoot);
+ 
+ sourceListing = dir(fullfile(sourceAbsolute,"**","*"));
+ frozenListing = dir(fullfile(frozenAbsolute,"**","*"));
+--- original/generateDynaSlicerPaperFigures.m
++++ src/6g/generateDynaSlicerPaperFigures.m
+@@ -12,8 +12,8 @@
+ if ~isstruct(cfg) || ~isscalar(cfg)
+     error('Input cfg must be a scalar struct.');
+ end
+-cfg = setDefault(cfg,'projectRoot',string(pwd));
+-cfg = setDefault(cfg,'outputRoot',fullfile(string(pwd),"Results","PaperFigures_B0_B1_B2"));
++cfg = setDefault(cfg,'projectRoot',string(sixgRepositoryPath('root')));
++cfg = setDefault(cfg,'outputRoot',fullfile(string(sixgRepositoryPath('root')),"Dataset","6G","Results","PaperFigures_B0_B1_B2"));
+ cfg = setDefault(cfg,'ueCount',4000);
+ cfg = setDefault(cfg,'sinrTarget_dB',5);
+ cfg = setDefault(cfg,'gridSizeXY',[72 72]);
+@@ -97,7 +97,7 @@
+ city = cities(i);
+ fprintf("\n[%s] Generating figures...\n",city);
+ b0File = findScenarioFile(cfg.projectRoot, ...
+-    ["Results/DataEnriched","Results/DataEnriched_B0_Frozen"], ...
++    ["Dataset/6G/Results/DataEnriched","Dataset/6G/Results/DataEnriched_B0_Frozen"], ...
+     city,cfg.ueCount,"*enriched*.csv");
+ aspect = 1; B0 = table(); set1Status = "SKIPPED: input not found";
+ if strlength(b0File) > 0
+@@ -105,7 +105,7 @@
+     B0 = normalizeB0(B0);
+     aspect = roiAspectFromLatLon(B0.lat,B0.lon);
+     b2File = findScenarioFile(cfg.projectRoot, ...
+-        ["Results/B2_Hybrid_SVD_DFT","Results/B2_Hybrid_SVD_DFT_Frozen"], ...
++        ["Dataset/6G/Results/B2_Hybrid_SVD_DFT","Dataset/6G/Results/B2_Hybrid_SVD_DFT_Frozen"], ...
+         city,cfg.ueCount,"*.csv");
+     if strlength(b2File) > 0
+         B2raw = readtable(b2File,VariableNamingRule="preserve");
+--- original/generate_B2_channel_caches.m
++++ src/6g/generate_B2_channel_caches.m
+@@ -16,7 +16,7 @@
+ params.batchesPerWorker = 4;
+ params.exportCSV = true;
+ params.makePlots = false;
+-params.resultsDir = 'Results';
++params.resultsDir = sixgRepositoryPath('results');
+ params.saveB2Cache = true;
+ 
+ % true: scientifically complete B2 input with spatial interference covariance.
+--- original/open_saved_siteviewer_with_rays.m
++++ src/6g/open_saved_siteviewer_with_rays.m
+@@ -2,16 +2,16 @@
+ close all; clear; clc
+ 
+ % (1) Locate the saved recipe (stable path)
+-viewerRecipeFile = fullfile('.\Results\ViewerSessions\Tokyo\4000\siteviewer_recipe_1.5_1.5.mat');
++viewerRecipeFile = fullfile(fullfile(sixgRepositoryPath('results'),'ViewerSessions','Tokyo','4000','siteviewer_recipe_1.5_1.5.mat'));
+ 
+ % (Optional) Video output
+-outVideoFile = fullfile('Results','ViewerSessions','Tokyo','1000','raytrace_replay.mp4');
++outVideoFile = fullfile(sixgRepositoryPath('results'),'ViewerSessions','Tokyo','1000','raytrace_replay.mp4');
+ 
+ S = load(viewerRecipeFile, "viewerRecipe");
+ R = S.viewerRecipe;
+ 
+ % (2) Recreate viewer from OSM (interactive)
+-viewer = siteviewer(Basemap=R.basemap, Buildings=R.osmFile);
++viewer = siteviewer(Basemap=R.basemap, Buildings=sixgResolveSavedMap(R.osmFile));
+ 
+ % (3) Restore camera (best-effort; some releases only expose getters)
+ try
+--- original/pathPlanningComparison.m
++++ src/6g/pathPlanningComparison.m
+@@ -7,7 +7,7 @@
+ fprintf('========================================\n\n');
+ 
+ %% 1. Load Environment and Extract Metadata
+-dataDir = fullfile("Results", "Data");
++dataDir = fullfile(sixgRepositoryPath('results'), "Data");
+ if isfile(fullfile(dataDir, "OSM_Debug_Data.mat"))
+     load(fullfile(dataDir, "OSM_Debug_Data.mat"), 'ROI');
+ else
+@@ -22,8 +22,8 @@
+ 
+ % Create location-specific subdirectories
+ baseFilename = sprintf('%s_%d', locationName, numberUEs);
+-figsDir = fullfile("Results", "Figures", locationName, sprintf('%d', numberUEs));
+-dataDir = fullfile("Results", "Data", locationName, sprintf('%d', numberUEs));
++figsDir = fullfile(sixgRepositoryPath('results'), "Figures", locationName, sprintf('%d', numberUEs));
++dataDir = fullfile(sixgRepositoryPath('results'), "Data", locationName, sprintf('%d', numberUEs));
+ 
+ if ~exist(figsDir, 'dir'), mkdir(figsDir); end
+ if ~exist(dataDir, 'dir'), mkdir(dataDir); end
+--- original/plotSINR3D_geo.m
++++ src/6g/plotSINR3D_geo.m
+@@ -12,7 +12,7 @@
+ %   OSM files (same dependencies as runSINR3D.m).
+ 
+ if nargin < 3, opts = struct(); end
+-opts = setDefault(opts, 'resultsDir',    'Results');
++opts = setDefault(opts, 'resultsDir',    sixgRepositoryPath('results'));
+ opts = setDefault(opts, 'slicesToPlot',  []);    % [] = all K heights
+ opts = setDefault(opts, 'makeAnimation', true);
+ opts = setDefault(opts, 'make3DScatter', true);
+@@ -50,7 +50,8 @@
+     otherwise
+         error("City not recognized: %s", cityName);
+ end
+-addpath('.\Resources\OpenStreetMaps\')
++addpath(sixgRepositoryPath('maps'))
++filename = fullfile(sixgRepositoryPath('maps'),filename);
+ ROI = RegionOfInterest(filename, latROILim, lonROILim);
+ ROI.buildings = process_osm_buildings(ROI.buildings);
+ 
+--- original/plotSINR3D_volume.m
++++ src/6g/plotSINR3D_volume.m
+@@ -24,7 +24,7 @@
+ %   OSM files (same dependencies as runSINR3D.m / plotSINR3D_geo.m).
+ 
+ if nargin < 3, opts = struct(); end
+-opts = setDefault(opts, 'resultsDir',     'Results');
++opts = setDefault(opts, 'resultsDir',     sixgRepositoryPath('results'));
+ opts = setDefault(opts, 'gridResXY',      10);       % meters, matches task's 10 m spec
+ opts = setDefault(opts, 'zRes',           2);        % meters, refined vertical spacing
+ opts = setDefault(opts, 'isoLevels',      []);       % [] -> auto (p50/p75/p90 of SINR)
+@@ -78,7 +78,8 @@
+     otherwise
+         error("City not recognized: %s", cityName);
+ end
+-addpath('.\Resources\OpenStreetMaps\')
++addpath(sixgRepositoryPath('maps'))
++filename = fullfile(sixgRepositoryPath('maps'),filename);
+ ROI = RegionOfInterest(filename, latROILim, lonROILim);
+ ROI.buildings = process_osm_buildings(ROI.buildings);
+ 
+--- original/prepareSWASTARCityCache.m
++++ src/6g/prepareSWASTARCityCache.m
+@@ -23,9 +23,9 @@
+ assert(all(b2Field(:)>=b0Field(:)-cfg.nonDegradationTolerance_dB | ...
+     (~isfinite(b2Field(:))&~isfinite(b0Field(:)))), 'B2 hybrid field degrades B0.');
+ 
+-resourceDir = fullfile(cfg.projectRoot,'Resources','OpenStreetMaps');
++resourceDir = fullfile(cfg.projectRoot,'Dataset','6G','OpenStreetMaps');
+ addpath(resourceDir);
+-ROI = RegionOfInterest(C.osmFile,C.latROILim,C.lonROILim);
++ROI = RegionOfInterest(fullfile(resourceDir,C.osmFile),C.latROILim,C.lonROILim);
+ ROI.buildings = process_osm_buildings(ROI.buildings);
+ 
+ lat0 = mean(C.latROILim); lon0 = mean(C.lonROILim);
+@@ -115,7 +115,7 @@
+         C.osmFile="Tokyo.osm"; C.latROILim=[35.68280 35.69460]; C.lonROILim=[139.72856 139.75384];
+     case "SaoPaulo"
+         % Permit the resource filename to differ from canonical result naming.
+-        f1=fullfile(cfg.projectRoot,'Resources','OpenStreetMaps','SaoPaulo.osm');
++        f1=fullfile(cfg.projectRoot,'Dataset','6G','OpenStreetMaps','SaoPaulo.osm');
+         if isfile(f1), C.osmFile="SaoPaulo.osm"; else, C.osmFile="AvenidaPaulista.osm"; end
+         C.latROILim=[-23.569061 -23.560555]; C.lonROILim=[-46.657155 -46.647595];
+     case "Chicago"
+--- original/runDronePathPlanning3D_fromSINRVolume.m
++++ src/6g/runDronePathPlanning3D_fromSINRVolume.m
+@@ -21,7 +21,7 @@
+ cityName  = "Chicago";   % "Tokyo" | "SaoPaulo" | "Chicago"
+ numberUEs = 1000;
+ 
+-resultsDir = "Results";
++resultsDir = sixgRepositoryPath('results');
+ 
+ % Coverage definition: a building is "inside coverage" if the SINR at its
+ % roof (x,y,z=height) is above this threshold (dB).
+@@ -99,7 +99,8 @@
+         error("Unknown city: %s", cityName);
+ end
+ 
+-addpath(".\Resources\OpenStreetMaps\");
++addpath(sixgRepositoryPath('maps'));
++filename = fullfile(sixgRepositoryPath('maps'),filename);
+ ROI = RegionOfInterest(filename, latROILim, lonROILim);
+ ROI.buildings = process_osm_buildings(ROI.buildings);
+ 
+--- original/runSINR3D.m
++++ src/6g/runSINR3D.m
+@@ -21,7 +21,7 @@
+ params = setDefault(params,'batchesPerWorker',4);
+ params = setDefault(params,'exportCSV',true);
+ params = setDefault(params,'makePlots',true);
+-params = setDefault(params,'resultsDir','Results');
++params = setDefault(params,'resultsDir',sixgRepositoryPath('results'));
+ params = setDefault(params,'saveB2Cache',true);
+ params = setDefault(params,'buildInterferenceCovariance',true);
+ params = setDefault(params,'skipExistingB2Cache',false);
+@@ -105,7 +105,8 @@
+ end
+ 
+ %% ROI and radio objects
+-addpath(fullfile('.', 'Resources', 'OpenStreetMaps'));
++addpath(sixgRepositoryPath('maps'));
++filename = fullfile(sixgRepositoryPath('maps'),filename);
+ ROI = RegionOfInterest(filename,latROILim,lonROILim);
+ ROI.buildings = process_osm_buildings(ROI.buildings);
+ 
+--- original/runSINR3D_B2_ready.m
++++ src/6g/runSINR3D_B2_ready.m
+@@ -20,7 +20,7 @@
+ params = setDefault(params,'batchesPerWorker',4);
+ params = setDefault(params,'exportCSV',true);
+ params = setDefault(params,'makePlots',true);
+-params = setDefault(params,'resultsDir','Results');
++params = setDefault(params,'resultsDir',sixgRepositoryPath('results'));
+ params = setDefault(params,'saveB2Cache',true);
+ params = setDefault(params,'buildInterferenceCovariance',true);
+ params = setDefault(params,'skipExistingB2Cache',false);
+@@ -107,7 +107,8 @@
+ end
+ 
+ %% ROI and radio objects
+-addpath(fullfile('.', 'Resources', 'OpenStreetMaps'));
++addpath(sixgRepositoryPath('maps'));
++filename = fullfile(sixgRepositoryPath('maps'),filename);
+ ROI = RegionOfInterest(filename,latROILim,lonROILim);
+ ROI.buildings = process_osm_buildings(ROI.buildings);
+ 
+--- original/run_B2_hybrid_fallback.m
++++ src/6g/run_B2_hybrid_fallback.m
+@@ -2,10 +2,10 @@
+ close all; clear; clc;
+ 
+ % Immutable source: completed 16 Tx x 4 Rx DFT-codebook evaluation.
+-dftRoot = fullfile("Results","B2_DFT64_Frozen");
++dftRoot = fullfile(sixgRepositoryPath('results'),"B2_DFT64_Frozen");
+ 
+ % Separate destination: never overwrites the frozen DFT-only experiment.
+-outputRoot = fullfile("Results","B2_Hybrid_SVD_DFT");
++outputRoot = fullfile(sixgRepositoryPath('results'),"B2_Hybrid_SVD_DFT");
+ 
+ assert(isfolder(dftRoot), ...
+     "Frozen DFT64 folder not found: %s",dftRoot);
+--- original/run_CPEEE_SWASTAR_B2_strengthened.m
++++ src/6g/run_CPEEE_SWASTAR_B2_strengthened.m
+@@ -6,8 +6,8 @@
+ fprintf('Using strengthened planner from: %s\n',which('runSWASTARDefensibleExperiment'));
+ 
+ cfgBase=struct;
+-cfgBase.projectRoot=string(pwd);
+-cfgBase.resultsDir=fullfile(cfgBase.projectRoot,'Results');
++cfgBase.projectRoot=string(sixgRepositoryPath('root'));
++cfgBase.resultsDir=fullfile(cfgBase.projectRoot,'Dataset','6G','Results');
+ cfgBase.cities=["Tokyo","SaoPaulo","Chicago"];
+ cfgBase.numberUEs=2000;
+ cfgBase.numODPairs=30;
+--- original/run_CPEEE_SWASTAR_experiment.m
++++ src/6g/run_CPEEE_SWASTAR_experiment.m
+@@ -10,8 +10,8 @@
+ fprintf('Using prepareSWASTARCityCache from: %s\n',which('prepareSWASTARCityCache'));
+ 
+ cfg = struct;
+-cfg.projectRoot = string(pwd);
+-cfg.resultsDir = fullfile(cfg.projectRoot,'Results');
++cfg.projectRoot = string(sixgRepositoryPath('root'));
++cfg.resultsDir = fullfile(cfg.projectRoot,'Dataset','6G','Results');
+ cfg.outputDir = fullfile(cfg.resultsDir,'CPEEE_SWASTAR_Experiment');
+ cfg.cities = ["Tokyo","SaoPaulo","Chicago"];
+ cfg.numberUEs = 2000;
+--- original/run_build_B2.m
++++ src/6g/run_build_B2.m
+@@ -3,13 +3,13 @@
+ 
+ % Prefer the immutable B0 checkpoint. Fall back to the active enriched copy
+ % only when the frozen directory is unavailable.
+-b0Root = fullfile("Results","DataEnriched_B0_Frozen");
++b0Root = fullfile(sixgRepositoryPath('results'),"DataEnriched_B0_Frozen");
+ if ~isfolder(b0Root)
+-    b0Root = fullfile("Results","DataEnriched");
++    b0Root = fullfile(sixgRepositoryPath('results'),"DataEnriched");
+ end
+ 
+-cacheRoot = fullfile("Results","B2_ChannelCache");
+-outputRoot = fullfile("Results","B2_Only");
++cacheRoot = fullfile(sixgRepositoryPath('results'),"B2_ChannelCache");
++outputRoot = fullfile(sixgRepositoryPath('results'),"B2_Only");
+ 
+ assert(isfolder(b0Root), ...
+     "B0 enriched directory not found: %s",b0Root);
+--- original/run_dataset_audit.m
++++ src/6g/run_dataset_audit.m
+@@ -1,7 +1,7 @@
+ close all; clear; clc;
+ 
+-dataRoot = fullfile("Results","DataEnriched");
+-outputRoot = fullfile("Results","DatasetAuditEnriched");
++dataRoot = fullfile(sixgRepositoryPath('results'),"DataEnriched");
++outputRoot = fullfile(sixgRepositoryPath('results'),"DatasetAuditEnriched");
+ 
+ audit = auditDynaSlicerPowerDataset(dataRoot,outputRoot);
+ 
+--- original/run_generate_paper_figures.m
++++ src/6g/run_generate_paper_figures.m
+@@ -4,8 +4,8 @@
+ % Run from the MATLAB project root.
+ 
+ cfg = struct();
+-cfg.projectRoot = pwd;
+-cfg.outputRoot = fullfile(cfg.projectRoot,"Results","PaperFigures_B0_B1_B2");
++cfg.projectRoot = sixgRepositoryPath('root');
++cfg.outputRoot = fullfile(cfg.projectRoot,"Dataset","6G","Results","PaperFigures_B0_B1_B2");
+ cfg.ueCount = 4000;          % densest scenario for volume-field figures
+ cfg.sinrTarget_dB = 5;       % primary paper target
+ cfg.gridSizeXY = [72 72];    % interpolation grid [Nx Ny]

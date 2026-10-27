@@ -1,0 +1,25 @@
+# Bulk scientific data: local files remain available, distributed separately.
+# Do not globally ignore MAT/CSV: small fixtures/summaries may belong in Git.
+/Dataset/**
+!/Dataset/README.md
+!/Dataset/manifest.csv
+/Results/
+/Resources/OpenStreetMaps/
+/KBS_SWASTAR_Benchmark/Cases/
+/KBS_SWASTAR_Benchmark/Results/
+/KBS_SWASTAR_Benchmark/figures/
+
+# Existing source-package archives, not unpacked MATLAB source.
+/*.rar
+/KBS_SWASTAR_Benchmark/*.rar
+/KBS_SWASTAR_Benchmark/*.zip
+
+# Third-party article: retain locally; review redistribution rights separately.
+/Resources/1-s2.0-S0950705125003910-main.pdf
+
+# Temporary MATLAB/editor backups (does not affect already-tracked paths).
+*.asv
+*.m~
+
+# Local organization evidence, not active source.
+/provenance/**

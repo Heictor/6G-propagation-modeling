@@ -1,0 +1,412 @@
+[
+  {
+    "file": "SINR6G.m",
+    "changes": [
+      {
+        "old": "resultsDir = \"Results\"",
+        "new": "resultsDir = sixgRepositoryPath('results')",
+        "count": 1
+      },
+      {
+        "old": "'.\\Resources\\OpenStreetMaps\\'",
+        "new": "sixgRepositoryPath('maps')",
+        "count": 1
+      },
+      {
+        "old": "ROI = RegionOfInterest(filename,latROILim,lonROILim);",
+        "new": "filename = fullfile(sixgRepositoryPath('maps'),filename);\nROI = RegionOfInterest(filename,latROILim,lonROILim);",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "file": "SINR6GOptimized.m",
+    "changes": [
+      {
+        "old": "resultsDir = \"Results\"",
+        "new": "resultsDir = sixgRepositoryPath('results')",
+        "count": 1
+      },
+      {
+        "old": "fullfile('Results'",
+        "new": "fullfile('Dataset','6G','Results'",
+        "count": 2
+      },
+      {
+        "old": "'.\\Resources\\OpenStreetMaps\\'",
+        "new": "sixgRepositoryPath('maps')",
+        "count": 1
+      },
+      {
+        "old": "'.\\\\Resources\\\\OpenStreetMaps\\\\'",
+        "new": "sixgRepositoryPath('maps')",
+        "count": 1
+      },
+      {
+        "old": "ROI = RegionOfInterest(filename,latROILim,lonROILim);",
+        "new": "filename = fullfile(sixgRepositoryPath('maps'),filename);\nROI = RegionOfInterest(filename,latROILim,lonROILim);",
+        "count": 1
+      },
+      {
+        "old": "viewerRecipe.osmFile = fullfile(sixgRepositoryPath('maps'), char(filename));",
+        "new": "viewerRecipe.osmFile = char(filename);",
+        "count": 1
+      },
+      {
+        "old": "fullfile('Dataset','6G','Results'",
+        "new": "fullfile(sixgRepositoryPath('results')",
+        "count": 2
+      }
+    ]
+  },
+  {
+    "file": "SINR6G_Volumetric3D_driver.m",
+    "changes": [
+      {
+        "old": "params.resultsDir       = 'Results'",
+        "new": "params.resultsDir       = sixgRepositoryPath('results')",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "file": "auditDynaSlicerPowerDataset.m",
+    "changes": [
+      {
+        "old": "fullfile(\"Results\"",
+        "new": "fullfile(\"Dataset\",\"6G\",\"Results\"",
+        "count": 2
+      },
+      {
+        "old": "fullfile(\"Dataset\",\"6G\",\"Results\"",
+        "new": "fullfile(sixgRepositoryPath('results')",
+        "count": 2
+      }
+    ]
+  },
+  {
+    "file": "freeze_B2_hybrid_results.m",
+    "changes": [
+      {
+        "old": "    \"Results\", ...",
+        "new": "    \"Dataset\", \"6G\", \"Results\", ...",
+        "count": 2
+      },
+      {
+        "old": "fullfile(string(pwd),sourceRoot)",
+        "new": "fullfile(string(sixgRepositoryPath('root')),sourceRoot)",
+        "count": 1
+      },
+      {
+        "old": "fullfile(string(pwd),frozenRoot)",
+        "new": "fullfile(string(sixgRepositoryPath('root')),frozenRoot)",
+        "count": 1
+      },
+      {
+        "old": "fullfile( ...\n    \"Dataset\", \"6G\", \"Results\", ...",
+        "new": "fullfile( ...\n    sixgRepositoryPath('results'), ...",
+        "count": 2
+      },
+      {
+        "old": "fullfile(string(sixgRepositoryPath('root')),sourceRoot)",
+        "new": "string(sourceRoot)",
+        "count": 1
+      },
+      {
+        "old": "fullfile(string(sixgRepositoryPath('root')),frozenRoot)",
+        "new": "string(frozenRoot)",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "file": "generateDynaSlicerPaperFigures.m",
+    "changes": [
+      {
+        "old": "fullfile(string(pwd),\"Results\"",
+        "new": "fullfile(string(pwd),\"Dataset\",\"6G\",\"Results\"",
+        "count": 1
+      },
+      {
+        "old": "string(pwd)",
+        "new": "string(sixgRepositoryPath('root'))",
+        "count": 2
+      },
+      {
+        "old": "\"Results/DataEnriched\"",
+        "new": "\"Dataset/6G/Results/DataEnriched\"",
+        "count": 1
+      },
+      {
+        "old": "\"Results/DataEnriched_B0_Frozen\"",
+        "new": "\"Dataset/6G/Results/DataEnriched_B0_Frozen\"",
+        "count": 1
+      },
+      {
+        "old": "\"Results/B2_Hybrid_SVD_DFT\"",
+        "new": "\"Dataset/6G/Results/B2_Hybrid_SVD_DFT\"",
+        "count": 1
+      },
+      {
+        "old": "\"Results/B2_Hybrid_SVD_DFT_Frozen\"",
+        "new": "\"Dataset/6G/Results/B2_Hybrid_SVD_DFT_Frozen\"",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "file": "generate_B2_channel_caches.m",
+    "changes": [
+      {
+        "old": "resultsDir = 'Results'",
+        "new": "resultsDir = sixgRepositoryPath('results')",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "file": "open_saved_siteviewer_with_rays.m",
+    "changes": [
+      {
+        "old": "fullfile('Results'",
+        "new": "fullfile('Dataset','6G','Results'",
+        "count": 1
+      },
+      {
+        "old": "'.\\Results\\ViewerSessions\\Tokyo\\4000\\siteviewer_recipe_1.5_1.5.mat'",
+        "new": "fullfile(sixgRepositoryPath('results'),'ViewerSessions','Tokyo','4000','siteviewer_recipe_1.5_1.5.mat')",
+        "count": 1
+      },
+      {
+        "old": "Buildings=R.osmFile",
+        "new": "Buildings=sixgResolveSavedMap(R.osmFile)",
+        "count": 1
+      },
+      {
+        "old": "fullfile('Dataset','6G','Results'",
+        "new": "fullfile(sixgRepositoryPath('results')",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "file": "pathPlanningComparison.m",
+    "changes": [
+      {
+        "old": "fullfile(\"Results\"",
+        "new": "fullfile(\"Dataset\",\"6G\",\"Results\"",
+        "count": 3
+      },
+      {
+        "old": "fullfile(\"Dataset\",\"6G\",\"Results\"",
+        "new": "fullfile(sixgRepositoryPath('results')",
+        "count": 3
+      }
+    ]
+  },
+  {
+    "file": "plotSINR3D_geo.m",
+    "changes": [
+      {
+        "old": "'resultsDir',    'Results'",
+        "new": "'resultsDir',    sixgRepositoryPath('results')",
+        "count": 1
+      },
+      {
+        "old": "'.\\Resources\\OpenStreetMaps\\'",
+        "new": "sixgRepositoryPath('maps')",
+        "count": 1
+      },
+      {
+        "old": "ROI = RegionOfInterest(filename, latROILim, lonROILim);",
+        "new": "filename = fullfile(sixgRepositoryPath('maps'),filename);\nROI = RegionOfInterest(filename, latROILim, lonROILim);",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "file": "plotSINR3D_volume.m",
+    "changes": [
+      {
+        "old": "'resultsDir',     'Results'",
+        "new": "'resultsDir',     sixgRepositoryPath('results')",
+        "count": 1
+      },
+      {
+        "old": "'.\\Resources\\OpenStreetMaps\\'",
+        "new": "sixgRepositoryPath('maps')",
+        "count": 1
+      },
+      {
+        "old": "ROI = RegionOfInterest(filename, latROILim, lonROILim);",
+        "new": "filename = fullfile(sixgRepositoryPath('maps'),filename);\nROI = RegionOfInterest(filename, latROILim, lonROILim);",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "file": "prepareSWASTARCityCache.m",
+    "changes": [
+      {
+        "old": "fullfile(cfg.projectRoot,'Resources','OpenStreetMaps'",
+        "new": "fullfile(cfg.projectRoot,'Dataset','6G','OpenStreetMaps'",
+        "count": 2
+      },
+      {
+        "old": "ROI = RegionOfInterest(C.osmFile,C.latROILim,C.lonROILim);",
+        "new": "ROI = RegionOfInterest(fullfile(resourceDir,C.osmFile),C.latROILim,C.lonROILim);",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "file": "runDronePathPlanning3D_fromSINRVolume.m",
+    "changes": [
+      {
+        "old": "resultsDir = \"Results\"",
+        "new": "resultsDir = sixgRepositoryPath('results')",
+        "count": 1
+      },
+      {
+        "old": "\".\\Resources\\OpenStreetMaps\\\"",
+        "new": "sixgRepositoryPath('maps')",
+        "count": 1
+      },
+      {
+        "old": "ROI = RegionOfInterest(filename, latROILim, lonROILim);",
+        "new": "filename = fullfile(sixgRepositoryPath('maps'),filename);\nROI = RegionOfInterest(filename, latROILim, lonROILim);",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "file": "runSINR3D.m",
+    "changes": [
+      {
+        "old": "'resultsDir','Results'",
+        "new": "'resultsDir',sixgRepositoryPath('results')",
+        "count": 1
+      },
+      {
+        "old": "fullfile('.', 'Resources', 'OpenStreetMaps')",
+        "new": "sixgRepositoryPath('maps')",
+        "count": 1
+      },
+      {
+        "old": "ROI = RegionOfInterest(filename,latROILim,lonROILim);",
+        "new": "filename = fullfile(sixgRepositoryPath('maps'),filename);\nROI = RegionOfInterest(filename,latROILim,lonROILim);",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "file": "runSINR3D_B2_ready.m",
+    "changes": [
+      {
+        "old": "'resultsDir','Results'",
+        "new": "'resultsDir',sixgRepositoryPath('results')",
+        "count": 1
+      },
+      {
+        "old": "fullfile('.', 'Resources', 'OpenStreetMaps')",
+        "new": "sixgRepositoryPath('maps')",
+        "count": 1
+      },
+      {
+        "old": "ROI = RegionOfInterest(filename,latROILim,lonROILim);",
+        "new": "filename = fullfile(sixgRepositoryPath('maps'),filename);\nROI = RegionOfInterest(filename,latROILim,lonROILim);",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "file": "run_B2_hybrid_fallback.m",
+    "changes": [
+      {
+        "old": "fullfile(\"Results\"",
+        "new": "fullfile(\"Dataset\",\"6G\",\"Results\"",
+        "count": 2
+      },
+      {
+        "old": "fullfile(\"Dataset\",\"6G\",\"Results\"",
+        "new": "fullfile(sixgRepositoryPath('results')",
+        "count": 2
+      }
+    ]
+  },
+  {
+    "file": "run_CPEEE_SWASTAR_B2_strengthened.m",
+    "changes": [
+      {
+        "old": "fullfile(cfgBase.projectRoot,'Results'",
+        "new": "fullfile(cfgBase.projectRoot,'Dataset','6G','Results'",
+        "count": 1
+      },
+      {
+        "old": "string(pwd)",
+        "new": "string(sixgRepositoryPath('root'))",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "file": "run_CPEEE_SWASTAR_experiment.m",
+    "changes": [
+      {
+        "old": "fullfile(cfg.projectRoot,'Results'",
+        "new": "fullfile(cfg.projectRoot,'Dataset','6G','Results'",
+        "count": 1
+      },
+      {
+        "old": "string(pwd)",
+        "new": "string(sixgRepositoryPath('root'))",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "file": "run_build_B2.m",
+    "changes": [
+      {
+        "old": "fullfile(\"Results\"",
+        "new": "fullfile(\"Dataset\",\"6G\",\"Results\"",
+        "count": 4
+      },
+      {
+        "old": "fullfile(\"Dataset\",\"6G\",\"Results\"",
+        "new": "fullfile(sixgRepositoryPath('results')",
+        "count": 4
+      }
+    ]
+  },
+  {
+    "file": "run_dataset_audit.m",
+    "changes": [
+      {
+        "old": "fullfile(\"Results\"",
+        "new": "fullfile(\"Dataset\",\"6G\",\"Results\"",
+        "count": 2
+      },
+      {
+        "old": "fullfile(\"Dataset\",\"6G\",\"Results\"",
+        "new": "fullfile(sixgRepositoryPath('results')",
+        "count": 2
+      }
+    ]
+  },
+  {
+    "file": "run_generate_paper_figures.m",
+    "changes": [
+      {
+        "old": "fullfile(cfg.projectRoot,\"Results\"",
+        "new": "fullfile(cfg.projectRoot,\"Dataset\",\"6G\",\"Results\"",
+        "count": 1
+      },
+      {
+        "old": "cfg.projectRoot = pwd;",
+        "new": "cfg.projectRoot = sixgRepositoryPath('root');",
+        "count": 1
+      }
+    ]
+  }
+]

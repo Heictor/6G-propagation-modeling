@@ -1,0 +1,3 @@
+KBS Stage 2 v10.1.2
+Date: 2026-10-01
+Purpose: v10.1.1 science contract plus Hard-SINR runtime telemetry and existing-pool reuse.

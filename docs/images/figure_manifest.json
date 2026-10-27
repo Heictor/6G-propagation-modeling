@@ -1,0 +1,30 @@
+[
+  {
+    "image": "chicago-sinr-100m.png",
+    "source": "DynaSlicer 6G Power Management attachment: SINR3D_Chicago_Slice_h100m.png",
+    "source_sha256": "19478f1145c6c92b8c80bcd50b0ca6fb5a91d65b7089c3fa9c29341294a6b77c",
+    "documentation_sha256": "975083cc482ec3581949a7935036be0120e05082e1e5665efd073b2a7f06114a",
+    "processing": "Proportionally downsampled to at most 2400 x 1800 pixels; no crop or data changes."
+  },
+  {
+    "image": "urban-scenarios-2d.png",
+    "source": "KBS_SWASTAR_Benchmark/figures/Fig00_Scenarios_2D.png",
+    "source_sha256": "e102743f775e9b082eec4c9a58f5acc42d957f50d7f5b7cd731fcd9cc62aae5f",
+    "documentation_sha256": "f65ad7170f54088d860717e8e198c41e0662b4c26f001055d587b3ee6c24421f",
+    "processing": "Proportionally downsampled to at most 2400 x 1800 pixels; no crop or data changes."
+  },
+  {
+    "image": "urban-scenarios-3d.png",
+    "source": "KBS_SWASTAR_Benchmark/figures/Fig01_Scenarios_3D.png",
+    "source_sha256": "b0df2b54f5424c3a88f5e7096a3ffd0d1620d2628388a763b3caaaefeae398de",
+    "documentation_sha256": "9018d5a18f11b35e143ccd7cdae8a67a4916a7400651b110e575289b447ebbbc",
+    "processing": "Proportionally downsampled to at most 2400 x 1800 pixels; no crop or data changes."
+  },
+  {
+    "image": "representative-routes.png",
+    "source": "KBS_SWASTAR_Benchmark/Results/KBS_Fig06_Routes_v1/Fig06_Representative_Routes.png",
+    "source_sha256": "c6075392ea795015cd2218190d739bc0a89689a1ea143d9af569c1dd30762ad7",
+    "documentation_sha256": "e6c7d7eee92484ca8e6fdd07e3902c627d43b0ce31747f3ed22508e63244d686",
+    "processing": "Proportionally downsampled to at most 2400 x 1800 pixels; no crop or data changes."
+  }
+]

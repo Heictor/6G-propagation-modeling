@@ -1,0 +1,3 @@
+KBS Stage 2 v10.1.1
+Date: 2026-09-30
+Purpose: strict no-corner-cutting, optimized bounded LCB-A*, matched 8/10 dB preparation, validation, threshold smoke, resumable campaign.

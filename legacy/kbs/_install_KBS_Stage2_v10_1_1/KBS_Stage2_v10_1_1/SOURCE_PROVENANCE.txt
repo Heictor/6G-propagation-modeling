@@ -1,0 +1,9 @@
+Primary source supplied by user:
+Efficient algorithms for optimal path planning of unmanned aerial vehicles in complex three-dimensional environments
+Knowledge-Based Systems 316 (2025) 113344
+DOI: 10.1016/j.knosys.2025.113344
+Supplied PDF SHA-256: 470248be1d928d33d5770205ca8254e1ba55edd39a894adc45d074aee3ab5697
+
+Base SWO reference implementation consulted:
+https://github.com/redamohamed8/Spider-Wasp-Optimizer-
+The package code is a clean implementation specialized for this study; the source PDF is not redistributed.
