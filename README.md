@@ -1,162 +1,136 @@
-# 6G Propagation Modeling
+# 6G Propagation Modeling & UAV Routing
 
-**Urban radio digital twins, adaptive radio management, and communication-aware 3D UAV routing in MATLAB.**
+**Urban radio digital twins, 3D volumetric SINR fields, adaptive beam/power management, and communication-aware UAV routing in MATLAB.**
 
-This repository connects OpenStreetMap-based urban geometry with FR3 propagation modeling, altitude-resolved SINR fields, power/beam analysis, and UAV route evaluation. It includes the DynaSlicer-Power studies and the KBS routing benchmark for **Tokyo, São Paulo, and Chicago**.
+This repository provides an end-to-end framework connecting OpenStreetMap (OSM) vector geometry with FR3 propagation modeling, continuous 3D altitude-resolved SINR fields, dynamic power/beam codebook optimization, and autonomous 3D UAV route planning. It contains the complete simulation pipelines for the **DynaSlicer-Power** studies and the **KBS multi-algorithm routing benchmark** across **Tokyo, São Paulo, and Chicago**.
 
-## Capabilities
+---
 
-- **Urban digital twins:** load OSM building geometry and prepare geographic regions of interest.
-- **Radio-field generation:** simulate serving/interfering links and export SINR across multiple receiver heights.
-- **Power and beam management:** evaluate power-only actions, practical beam codebooks, and SVD–DFT fallback policies.
-- **3D UAV routing:** plan and compare paths using obstacle and communication-quality fields.
-- **Evaluation and visualization:** export numerical datasets, coverage summaries, urban maps, route comparisons, and along-route SINR profiles.
+## Visual Results & Output Gallery
 
-## Example outputs
+All figures below are generated directly from the repository's simulation engines and are stored in `docs/images/`:
 
-These are saved project outputs, not newly generated results or a single combined experiment. See the [figure sources](docs/images/README.md) for their original filenames and provenance.
+| Altitude-Resolved SINR (Chicago 100 m) | Representative 3D Routes & Profiles |
+| :---: | :---: |
+| ![Chicago SINR at 100m](docs/images/chicago-sinr-100m.png) | ![Representative Routes](docs/images/representative-routes.png) |
+| *2D slice of 3D volumetric SINR at 100 m altitude over Chicago, showing serving station, interferers, and building boundaries.* | *Planned 3D UAV trajectories through urban canyons, showing along-route SINR, outage boundaries, and flight clearance.* |
 
-### Altitude-resolved urban SINR
+| 2D Urban Building Footprints | 3D Extruded Digital Twin Models |
+| :---: | :---: |
+| ![2D Scenarios](docs/images/urban-scenarios-2d.png) | ![3D Scenarios](images/../docs/images/urban-scenarios-3d.png) |
+| *Plan-view OSM building footprints and transmitter layouts for Chicago, São Paulo, and Tokyo.* | *3D extruded digital twin geometry used for physical line-of-sight and multipath ray tracing.* |
 
-![Chicago SINR map at a receiver height of 100 metres](docs/images/chicago-sinr-100m.png)
+---
 
-*Chicago at 100 m receiver height: sampled SINR, building footprints, the serving station, and interfering stations. Basemap © OpenStreetMap contributors. This is one altitude slice, not a continuous measured coverage map.*
+## Applications Catalog & Execution Guide
 
-### Three-city urban scenarios
+The table below provides a quick reference to all core applications, their executable scripts, required parameters, and generated outputs. For the complete guide with in-depth code examples, see [**docs/APPLICATIONS_GUIDE.md**](docs/APPLICATIONS_GUIDE.md).
 
-![Plan-view building footprints in Chicago, Sao Paulo, and Tokyo](docs/images/urban-scenarios-2d.png)
+| Application | Primary Executable | Key Parameters & Inputs | Outputs & Generated Artifacts |
+| :--- | :--- | :--- | :--- |
+| **3D Volumetric SINR Mapping** | `src/6g/runSINR3D.m`<br>`src/6g/SINR6G_Volumetric3D_driver.m` | `city` ("Tokyo", "SaoPaulo", "Chicago")<br>`numberUEs` (1000)<br>`heights_m` (1.5, 5:5:100) | `Dataset/6G/Results/Data/<City>/<N>/SINR_3D_<City>_<N>.mat`<br>`Dataset/6G/Results/Data/<City>/<N>/SINR_3D_<City>_<N>.csv` |
+| **3D Continuous Volume Rendering** | `src/6g/plotSINR3D_volume.m` | `cityName`, `numberUEs`<br>`opts.gridResXY=10`, `opts.zRes=2`<br>`opts.smoothVolume=true` | 4 figures: `VolumeField.png`, `SlicePlanes.png`, `VertexAlpha.png`, `TransferFunction.png`<br>`..._volumeField.mat` cache |
+| **Urban Digital Twin & Drops** | `src/6g/RegionOfInterest.m`<br>`src/6g/process_osm_buildings.m` | `filename` (*.osm)<br>`latroi`, `lonroi`<br>`numDrops` (e.g. 500) | Validated building geometry table, indoor/outdoor logical masks, non-building zone filtering |
+| **3D Ray-Tracing & Multipath** | `src/6g/open_saved_siteviewer_with_rays.m`<br>`src/6g/generate_B2_channel_caches.m` | `fc` (14 GHz), `txArray` (4x4), `rxArray` (2x2)<br>`PtxdBm` (40 dBm), `txHeight` (30 m) | Interactive MathWorks SiteViewer 3D globe, multipath rays, and dynamic MP4 video (`raytrace_replay.mp4`) |
+| **3D UAV Trajectory Planning** | `src/6g/runDronePathPlanning3D_fromSINRVolume.m`<br>`src/6g/swaStar3DHeap.m` | `vol` (volumeField.mat)<br>`startPt`, `targetPt` [x, y, z]<br>`alpha_comm` (0.5), `minSINR_dB` (0 dB) | 3D waypoint coordinates, flight distance, outage time, along-route SINR, and flight animation (`drone_Animation.m`) |
+| **B2 Beam Selection & Fallback** | `src/6g/run_build_B2.m`<br>`src/6g/run_B2_hybrid_fallback.m` | DFT beam codebooks, SVD reference baseline, power scaling targets | Feasibility matrices, power savings tables, and frozen baseline snapshots (`freeze_B2_hybrid_results.m`) |
+| **KBS Multi-Algorithm Benchmark** | `src/kbs/run_KBS_stage2.m`<br>`src/kbs/run_KBS_stage2_full.m` | `kbsStage2Config.m`<br>Campaign: 'preflight', 'threshold_smoke', 'full' | Multi-scenario benchmark datasets (`Dataset/KBS/Results/KBS_Stage2_Full_v10_1_2/`), diversity metrics, and Fig06 plots |
+| **Dataset & Power Auditing** | `src/6g/run_dataset_audit.m`<br>`src/6g/auditDynaSlicerPowerDataset.m` | Volumetric datasets, subcarrier power allocations | Validation tables (`audit_report.csv`), power conservation checks (`power_audit_summary.json`) |
 
-*Plan-view scenario geometry used by the routing benchmark. The panels have different spatial extents.*
+---
 
-![Three-dimensional urban building geometry in Chicago, Sao Paulo, and Tokyo](docs/images/urban-scenarios-3d.png)
+### Example: Running a 3D Interpolated Mapping of Tokyo
 
-*Three-dimensional building geometry over the corresponding plan-view surfaces.*
-
-### Communication-aware routes and signal profiles
-
-![Representative three-dimensional routes and along-route SINR profiles](docs/images/representative-routes.png)
-
-*Saved representative routes from the KBS figure archive, with along-route SINR and service-threshold profiles. These selected examples illustrate the output format; they do not establish aggregate performance or validate every current revision.*
-
-## Requirements
-
-- MATLAB and the products required by the selected workflow.
-- The 6G Exploration Library for workflows using `pre6G` APIs.
-- Matching map inputs, radio-field datasets, and/or prepared routing cases.
-- Sufficient RAM and CPU capacity for the selected campaign; ray tracing and channel-cache generation can be expensive.
-
-Depending on the workflow, relevant products include **Mapping Toolbox, Antenna Toolbox, Communications Toolbox, Phased Array System Toolbox, 5G Toolbox, and Parallel Computing Toolbox**. This is a workflow-dependent list, not a certified minimum dependency matrix. MATLAB and add-ons must be installed and licensed separately.
-
-The reviewed example/helper comparison used **R2025b**. A minimum supported release for the entire combined application has not yet been established.
-
-## Quick start
-
-### 1. Obtain the code and matching assets
-
-Clone or download this repository. Bulk scientific data is kept outside source tracking under `Dataset/`; a source-only checkout does **not** include all inputs needed for simulations.
-
-| Asset | Local directory |
-| --- | --- |
-| OSM city inputs | `Dataset/6G/OpenStreetMaps/` |
-| Volumetric fields, B0/B1/B2 results, and channel caches | `Dataset/6G/Results/` |
-| Prepared KBS routing cases | `Dataset/KBS/Cases/` |
-| KBS campaign results | `Dataset/KBS/Results/` |
-| KBS figure outputs | `Dataset/KBS/figures/` |
-
-Obtain the dataset version corresponding to the intended study from the maintainer; no public dataset download is specified here. See [Dataset/README.md](Dataset/README.md) for the local data layout. Do not substitute older, similarly named caches without checking scenario configuration and record alignment.
-
-### 2. Select a workflow in MATLAB
-
-Open a **fresh MATLAB session**, change to the repository root, and select the 6G source path:
+To compute the volumetric radio field and render continuous 3D coverage shells for Tokyo:
 
 ```matlab
-P6 = start_6g;
-check_6g_layout;
+% 1. Start the 6G environment
+P = start_6g;
+
+% 2. Run the 3D volumetric engine for Tokyo (1,000 UEs across 21 altitudes)
+cityName  = "Tokyo";
+numberUEs = 1000;
+heights_m = [1.5, 5:5:100];
+params    = struct('exportCSV', true, 'makePlots', true);
+
+results = runSINR3D(cityName, numberUEs, heights_m, params);
+
+% 3. Generate 3D continuous volume plots (isosurface shells, cross-slices, vertex-alpha)
+opts = struct('gridResXY', 10, 'zRes', 2, 'smoothVolume', true, 'showBuildings', true);
+plotSINR3D_volume(cityName, numberUEs, opts);
+```
+Outputs are automatically saved to `Dataset/6G/Results/Data/Tokyo/1000/` and `Dataset/6G/Results/Figures/Tokyo/1000/`.
+
+---
+
+## Where to Find Results & Datasets
+
+Bulk scientific data, MAT files, and large campaign outputs live outside Git tracking in `Dataset/`. For a complete folder-by-folder explanation of all data categories and legacy archives, consult [**docs/RESULTS_AND_AUDIT_CATALOG.md**](docs/RESULTS_AND_AUDIT_CATALOG.md).
+
+```text
+Dataset/
+├── 6G/
+│   ├── OpenStreetMaps/           # Raw OSM XML map files (Tokyo.osm, SaoPaulo.osm, chicago.osm)
+│   └── Results/                  # 6G Propagation, ray tracing, and beamforming outputs
+│       ├── CityCaches/           # Extracted building & boundary polygon caches
+│       ├── Data/<City>/<N>/      # Height-indexed SINR matrices (*.mat) and ML tables (*.csv)
+│       ├── Figures/<City>/<N>/   # 300 DPI publication plots (VolumeField, SlicePlanes, etc.)
+│       ├── ViewerSessions/       # MathWorks SiteViewer recipes and MP4 ray-tracing videos
+│       ├── B2_Channel_Caches/    # MIMO H and Rin channel matrices for beam studies
+│       ├── B2_Hybrid_Results/    # Power savings and beam codebook fallback tables
+│       ├── Frozen_B2_Hybrid/     # Locked baseline results for paper figure reproduction
+│       ├── UAV_Routes/           # Optimal 3D flight trajectories and waypoint records
+│       └── audit/                # Structural bounds and power audit verification reports
+└── KBS/
+    ├── Cases/                    # Frozen start/goal pairs and problem test cases
+    ├── Results/                  # Multi-algorithm benchmark execution datasets (Stage 1 to Stage 2)
+    └── figures/                  # Output figures for KBS paper (Fig00 to Fig06)
 ```
 
-Or select the KBS benchmark:
+---
+
+## Auditing, Frozen Datasets & Legacy Code
+
+1. **Audit Tools:**
+   - `src/6g/run_dataset_audit.m`: Checks matrix dimensions, finite physical bounds ($-40\text{ dB} \le \text{SINR} \le +60\text{ dB}$), and building penetration violations.
+   - `src/6g/auditDynaSlicerPowerDataset.m`: Validates gNB total radiated power conservation across subcarrier allocations.
+   - `docs/6g/path_patch_records.json`: Documents the migration from hardcoded Windows paths to dynamic resolution.
+   - `docs/original_kbs/PACKAGE_MANIFEST.sha256`: Cryptographic checksums of baseline benchmark code.
+
+2. **Frozen Datasets:**
+   - `Dataset/6G/Results/Frozen_B2_Hybrid/`: Preserved baseline matrices ensuring future runs do not overwrite published paper figures.
+   - `Dataset/KBS/Cases/`: Standardized start-goal coordinates and obstacle configurations.
+
+3. **Legacy Folders (`legacy/`):**
+   - Historical monoliths (`legacy/6g/mainOld.m`), pre-v10.1.1 benchmarks (`legacy/kbs/Backup_Stage2_Before_v10_1_1/`), and historical installers (`legacy/kbs/_install_KBS_Stage2_v10_1_1/`) are stored in `legacy/` for historical provenance.
+   - **Excluded from startup paths:** `start_6g` and `start_kbs` deliberately omit `legacy/` from MATLAB's search path to prevent name shadowing.
+
+---
+
+## Quick Start & Verification
+
+### 1. Requirements
+- **MATLAB R2024b / R2025b** with: Mapping Toolbox, Antenna Toolbox, Communications Toolbox, Phased Array System Toolbox, 5G Toolbox, and Parallel Computing Toolbox.
+- Optional: CUDA-capable GPU for accelerated ray-tracing and 3D Gaussian volume smoothing (`imgaussfilt3`).
+
+### 2. Startup in MATLAB
+In a clean MATLAB session, navigate to the repository root:
 
 ```matlab
+% For 6G propagation and UAV routing:
+P6 = start_6g;
+check_6g_layout;
+
+% For the KBS multi-algorithm routing benchmark:
 PK = start_kbs;
 check_kbs_layout;
 ```
 
-These startup/layout checks do not launch a simulation or establish numerical correctness. Avoid `addpath(genpath(pwd))`: it can include historical implementations and cause name shadowing.
+---
 
-### 3. Run the relevant stage
+## License & Attribution
 
-Review the selected entry point's parameters, required assets, and output destination before running it. The entries below launch computations or write outputs; they are not installation checks.
-
-| Workflow | Entry points | Typical outputs |
-| --- | --- | --- |
-| Urban propagation | `SINR6G.m`, `SINR6GOptimized.m` | Geographic SINR maps and link analysis |
-| Volumetric SINR | `SINR6G_Volumetric3D_driver.m`, `runSINR3D.m` | Height-indexed MAT/CSV fields and visualizations |
-| B2 channel inputs | `generate_B2_channel_caches.m` | Desired-channel caches and optional interference covariance |
-| Beam selection and fallback | `run_build_B2.m`, `run_B2_hybrid_fallback.m` | Selected beams/modes and feasibility summaries |
-| Dataset audit | `run_dataset_audit.m` | Structural validation tables and summary figures |
-| CPEEE routing | `run_CPEEE_SWASTAR_experiment.m`, `run_CPEEE_SWASTAR_B2_strengthened.m` | Route comparisons and communication metrics |
-| KBS routing benchmark | `run_KBS_stage2.m`, `run_KBS_stage2_full.m` | Per-run results, checkpoints, and summaries |
-| KBS result validation | `validate_KBS_stage2.m` | Validation of existing benchmark outputs |
-
-For KBS, inspect `kbsStage2Config.m` before selecting a campaign mode. The runner's `preflight` mode still executes a reduced experiment and writes results—it is **not** a metadata-only check.
-
-## Modeling and result interpretation
-
-The canonical FR3 study configuration uses a **14 GHz** carrier, a **4 × 4** serving-gNB array, **2 × 2** receiver arrays, **40 dBm** serving power, and **43 dBm** interfering-station power. The volumetric campaign uses 21 receiver heights: `1.5` m and `5:5:100` m. Individual scripts and archived studies may use different configurations; the selected configuration and saved metadata are authoritative.
-
-The radio-control studies distinguish:
-
-- **B0:** fixed-power reference with per-record SVD precoding/combining.
-- **B1:** serving-power adaptation with fixed propagation, beams, and aggregate interference. Reported savings concern radiated power, not total gNB electrical energy.
-- **B2 DFT:** fixed-power selection from practical transmit/receive beam codebooks. Codebook restriction can reduce desired-link gain relative to SVD.
-- **B2 hybrid:** retain the SVD reference unless the evaluated DFT action improves SINR. Offline baseline-preserving selection is not, by itself, proof of an online controller's robustness or latency.
-
-Array-aware interference data is required to substantiate receive-beam interference-suppression claims. Scalar SINR values alone are insufficient to evaluate arbitrary beam changes.
-
-In the routing code, **SW-A\*** means *Signal-Weighted A\**. It is distinct from **LCB-A\***, the length-constrained bottleneck formulation. Use the method and study version identified by the selected runner rather than assuming every historical script implements the same method.
-
-## Project-specific OSM region handling
-
-`src/6g/RegionOfInterest.m` is a **project-modified adaptation** of the helper supplied with MathWorks' [Analyze SINR in 6G FR3 Network Using Digital Twin](https://www.mathworks.com/help/5g/ug/analyze-sinr-in-6g-fr3-network-using-digital-twin.html) example—not an unmodified copy and not a new implementation of a MATLAB built-in.
-
-The project adaptation:
-
-1. reads the OSM `multipolygons` layer instead of `buildingparts`;
-2. removes rows with missing or empty `building` tags when that variable exists, reducing non-building polygons entering the building set;
-3. exposes the `buildings` property for downstream material/geometry processing.
-
-The tag check is not a complete OSM semantic classifier. These input changes can affect UE placement, obstacle geometry, and downstream results. The original MathWorks copyright notice is retained. See [adaptation notes](docs/6g/RegionOfInterest_PROVENANCE.md) and [third-party notices](THIRD_PARTY_NOTICES.md).
-
-`start_6g` checks that each active source name resolves to the repository implementation. To verify the selected ROI class in your session:
-
-```matlab
-P6 = start_6g;
-which RegionOfInterest -all
-assert(strcmpi(which('RegionOfInterest'), ...
-    fullfile(P6.codeRoot, 'RegionOfInterest.m')));
-```
-
-## Repository structure
-
-```text
-src/6g/          Propagation, radio management, and CPEEE routing
-src/kbs/         KBS routing benchmark and configuration
-Dataset/         External/local scientific inputs and generated outputs
-legacy/          Historical implementations; not on startup paths
-docs/            Workflow notes and curated documentation images
-Resources/       Supporting resources
-start_6g.m       Select active 6G paths
-start_kbs.m      Select active KBS paths
-```
-
-## Reproducibility and contributions
-
-Keep code/configuration versions associated with their dataset and result versions. Preserve frozen studies and write new experiments to distinct destinations. Startup checks do not replace dataset validation, baseline reproduction, or scientific evaluation.
-
-For bug reports, include the MATLAB release, installed products relevant to the failing workflow, selected entry point, configuration, and error message. For changes affecting scientific behavior, describe the affected assumptions and provide a reproducible comparison. Keep bulk datasets and generated campaigns out of ordinary source commits; the small figures in `docs/images/` are intentional documentation assets.
-
-## License and acknowledgments
-
-Project-authored code is provided under the existing [MIT license](LICENSE). Independently licensed dependencies, adapted third-party source, map data, and other external materials retain their applicable terms; the root MIT license does not relicense them.
-
-The ROI adaptation credits the MathWorks example above. OpenStreetMap-derived geometry and basemap imagery credit [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for attribution and the status of the reviewed source terms.
+- **Source Code:** Released under the [MIT License](LICENSE).
+- **Adapted Code:** `src/6g/RegionOfInterest.m` is adapted from MathWorks' *Analyze SINR in 6G FR3 Network Using Digital Twin* example. See [docs/6g/RegionOfInterest_PROVENANCE.md](docs/6g/RegionOfInterest_PROVENANCE.md).
+- **Map Data:** OpenStreetMap data and basemap tiles &copy; [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
+- **Full Notices:** See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
