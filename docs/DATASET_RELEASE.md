@@ -8,16 +8,16 @@ are tracked.
 
 | Record | Title | Version | DOI |
 | --- | --- | --- | --- |
-| D1 | Three-City FR3 Volumetric Radio Fields and DynaSlicer-Power Benchmark Data | 1.0.0 | reserved on publication |
-| D2 | Three-City Communication-Aware 3D UAV Routing Benchmark: Cases and Frozen Results | 1.0.0 | reserved on publication |
-| S | Software release of this repository | 1.0.0 | Zenodo GitHub integration DOI, minted with the release |
+| D1 | Three-City FR3 Volumetric Radio Fields and DynaSlicer-Power Benchmark Data | 1.0.0 | 10.5281/zenodo.24851746 |
+| D2 | Three-City Communication-Aware 3D UAV Routing Benchmark: Cases and Frozen Results | 1.0.0 | 10.5281/zenodo.24851752 |
+| S | Software release of this repository | 1.0.0 | 10.5281/zenodo.24851998 |
 
 Each dataset record carries its own version, independent of the software tag. Cite the
 exact version DOI you used.
 
-The dataset records are prepared as Zenodo drafts and are not published, so they have no
-DOI yet. `Dataset/manifest.csv` and the per-record documentation identify every archive by
-name, size and SHA-256, so the data stays citable by archive checksum in the meantime.
+Concept DOIs (all versions): D1 10.5281/zenodo.24851745, D2 10.5281/zenodo.24851751, software 10.5281/zenodo.24851998.
+`Dataset/manifest.csv` and the per-record documentation identify every archive by name,
+size and SHA-256, so the data can also be verified against the archived copy.
 
 ## What the data covers
 

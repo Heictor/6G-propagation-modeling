@@ -12,6 +12,10 @@ date-released: "2026-12-05"
 license: MIT
 repository-code: "https://github.com/Heictor/6G-propagation-modeling"
 url: "https://github.com/Heictor/6G-propagation-modeling"
+identifiers:
+  - type: doi
+    value: "10.5281/zenodo.24851998"
+    description: "Zenodo software release DOI (version 1.0.0)"
 keywords:
   - 6G
   - FR3
@@ -28,13 +32,13 @@ authors:
     affiliation: "University of Campinas"
     orcid: "https://orcid.org/0000-0003-3611-3675"
 references:
-  # Both dataset records are prepared as Zenodo drafts but are not published yet, so no
-  # DOI exists to cite. Add the reserved DOI here if and when the records are published.
   - type: dataset
     title: "Three-City FR3 Volumetric Radio Fields and DynaSlicer-Power Benchmark Data"
     version: "1.0.0"
-    notes: "Radio dataset record D1. DOI reserved on publication."
+    doi: "10.5281/zenodo.24851746"
+    notes: "Radio dataset record D1 (concept DOI 10.5281/zenodo.24851745)."
   - type: dataset
     title: "Three-City Communication-Aware 3D UAV Routing Benchmark: Cases and Frozen Results"
     version: "1.0.0"
-    notes: "Routing dataset record D2. DOI reserved on publication."
+    doi: "10.5281/zenodo.24851752"
+    notes: "Routing dataset record D2 (concept DOI 10.5281/zenodo.24851751)."
