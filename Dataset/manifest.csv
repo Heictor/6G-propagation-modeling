@@ -1,0 +1,13 @@
+archive,record,files,uncompressed_bytes,archive_bytes,sha256,restore_root,note
+FR3_B0_Canonical_Volumetric_SINR_v1.0.0.zip,D1,68,188624716,101109861,a806d2d2050d9c54eccc4b90873c5b1b4122d81cc2abd7a23551d6506da2f339,Dataset/,extract at repository root
+FR3_B1_PowerControl_v1.0.0.zip,D1,60,1169047975,378404685,a5dd77bb11444552f89985f146afc908fdb7da739c77044e3befa92e32930f27,Dataset/,extract at repository root
+FR3_B2_BeamControl_v1.0.0.zip,D1,44,525728605,359804782,1a6a6b8dc44a4830d3a9f6c16b0594e8935fb286303fcb869e5aced0802d4147,Dataset/,extract at repository root
+FR3_Audits_and_PaperFigures_v1.0.0.zip,D1,55,81398509,76044017,a1dafbac514684accb0877e3eac9ea87c2dd90e75a3fe412580422cc17e89879,Dataset/,extract at repository root
+FR3_Figures_v1.0.0.zip,D1,618,2501723648,2460693095,094d839ed023033b7c28314c137757058ff754dcc8607ead8bdaffbf18105adb,Dataset/,extract at repository root
+SWASTAR_Routing_Experiments_v1.0.0.zip,D2,1165,1156971343,1112645513,f36980d8fdd6e47430491e643cfc873020989c1b13d331fbc563765e6ad05d0f,Dataset/,extract at repository root
+KBS_Cases_v1.0.0.zip,D2,21,61805146,60455087,162cedeb8b93265eec22c88017d778229811d440e84ebce2be452173012b2bce,Dataset/,extract at repository root
+KBS_Stage2_Frozen_v10_1_2_v1.0.0.zip,D2,6,24999021,2284501,229af5cabab22e33af108e297fe3e38baa04e4502bf5c5efb5588738d60d0e9d,Dataset/,extract at repository root
+KBS_Stage1_Exploration_v1.0.0.zip,D2,1165,96205028,9617342,da42440a702dd70ba36075221c802dd6c8efc3a68fc057f99e7d6107097b6521,Dataset/,extract at repository root
+KBS_MultiAlgorithm_Benchmark_v1.0.0.zip,D2,1276,91804457,9080681,3a4625d2f14bd832befb2f7bbb5a340e6de6d5b10b73634340f6c46c7fafb2ac,Dataset/,extract at repository root
+KBS_Fig06_Routes_v1.0.0.zip,D2,22,223542022,164808300,fe732214a3e48a7629d3694a2fa6e8b5d36e78b9ce3947c8256761ee2a742b81,Dataset/,extract at repository root
+OSM_Scenes_ODbL_v1.0.0.zip,OSM,9,2634006556,394852122,4301f8f08b3d1380768ff524695ced44055342e75733b9b2774a421ed8dea40f,Dataset/6G/OpenStreetMaps/,extract at repository root (ODbL)

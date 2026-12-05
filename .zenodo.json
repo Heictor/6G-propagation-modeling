@@ -1,0 +1,17 @@
+{
+  "title": "6G Propagation Modeling: Urban Radio Digital Twins and Communication-Aware 3D UAV Routing",
+  "upload_type": "software",
+  "version": "1.0.0",
+  "language": "eng",
+  "license": "MIT",
+  "access_right": "open",
+  "creators": [
+    { "name": "Costa, Heictor Alves de Oliveira", "affiliation": "University of Campinas", "orcid": "0000-0003-3611-3675" }
+  ],
+  "description": "<p>MATLAB framework for FR3 (14 GHz) urban radio digital twins and communication-aware 3D UAV routing. The code combines OpenStreetMap building geometry, 3D ray tracing (3 reflections, 1 diffraction), 4x4 transmit and 2x2 receive arrays with SVD precoding, and multi-cell interference to produce volumetric SINR fields on a 21-layer altitude grid (1.5 m, 5:5:100 m) for Tokyo, Sao Paulo and Chicago at 1000, 2000 and 4000 user drops. It also implements the DynaSlicer-Power benchmarks (B0 fixed/SVD baseline, B1 power-only adaptation, B2 DFT64 and hybrid SVD/DFT beam control) and a communication-aware 3D path-planning benchmark suite (SW-A*, binary-heap SW-A*, A*, Dijkstra, PSO and KBS variants).</p><p>The data produced by this code is archived separately as two dataset records; see the related identifiers.</p>",
+  "keywords": ["6G", "FR3", "SINR", "ray tracing", "digital twin", "UAV", "beamforming", "power control", "3D path planning"],
+  "related_identifiers": [
+    { "identifier": "https://github.com/Heictor/6G-propagation-modeling", "relation": "isSupplementTo", "resource_type": "software", "scheme": "url" }
+  ],
+  "notes": "Sole author. The two dataset records described in docs/DATASET_RELEASE.md are prepared as separate Zenodo drafts but are not published, so no dataset DOIs are assigned yet. Add them as related identifiers if the drafts are published. If a CITATION.cff is also present, Zenodo uses .zenodo.json metadata."
+}
