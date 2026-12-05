@@ -1,0 +1,40 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite both the software release and the dataset records listed in references."
+title: "6G Propagation Modeling: Urban Radio Digital Twins and Communication-Aware 3D UAV Routing"
+abstract: >-
+  MATLAB framework for FR3 (14 GHz) urban radio digital twins built from OpenStreetMap
+  geometry and ray tracing, with volumetric SINR fields over a 21-layer altitude grid,
+  DynaSlicer-Power beam and power control benchmarks (B0/B1/B2), and
+  communication-aware 3D UAV path planning benchmarks (SW-A*, A*, Dijkstra, PSO, KBS).
+type: software
+version: "1.0.0"
+date-released: "2026-12-05"
+license: MIT
+repository-code: "https://github.com/Heictor/6G-propagation-modeling"
+url: "https://github.com/Heictor/6G-propagation-modeling"
+keywords:
+  - 6G
+  - FR3
+  - SINR
+  - ray tracing
+  - digital twin
+  - UAV
+  - beamforming
+  - power control
+  - 3D path planning
+authors:
+  - family-names: "Costa"
+    given-names: "Heictor Alves de Oliveira"
+    affiliation: "University of Campinas"
+    orcid: "https://orcid.org/0000-0003-3611-3675"
+references:
+  # Both dataset records are prepared as Zenodo drafts but are not published yet, so no
+  # DOI exists to cite. Add the reserved DOI here if and when the records are published.
+  - type: dataset
+    title: "Three-City FR3 Volumetric Radio Fields and DynaSlicer-Power Benchmark Data"
+    version: "1.0.0"
+    notes: "Radio dataset record D1. DOI reserved on publication."
+  - type: dataset
+    title: "Three-City Communication-Aware 3D UAV Routing Benchmark: Cases and Frozen Results"
+    version: "1.0.0"
+    notes: "Routing dataset record D2. DOI reserved on publication."
