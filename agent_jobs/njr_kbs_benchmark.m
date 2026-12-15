@@ -24,6 +24,27 @@ dl = fullfile(workRoot, 'downloads');
 fprintf('=== njr_kbs_benchmark ===\n');
 fprintf('downloads %s\n', dl);
 
+%% the data dictionary, which names every variable in the deposit
+fprintf('\n--- DATA_DICTIONARY.csv ---\n');
+dd = fullfile(dl, 'DATA_DICTIONARY.csv');
+if exist(dd, 'file') == 2
+    try
+        txt = fileread(dd);
+        lines = regexp(txt, '\r\n|\n|\r', 'split');
+        nshow = min(numel(lines), 55);
+        for i = 1:nshow
+            fprintf('  %s\n', lines{i});
+        end
+        if numel(lines) > nshow
+            fprintf('  ... %d more lines\n', numel(lines) - nshow);
+        end
+    catch ME
+        fprintf('  read failed: %s\n', ME.message);
+    end
+else
+    fprintf('  not present in downloads\n');
+end
+
 %% locate the archive
 z = dir(fullfile(dl, 'KBS_MultiAlgorithm_Benchmark*.zip'));
 if isempty(z)
