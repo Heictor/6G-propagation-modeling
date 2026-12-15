@@ -30,7 +30,7 @@ if isempty(outDir)
 end
 workRoot = fileparts(fileparts(outDir));
 dl = fullfile(workRoot, 'downloads');
-ext = fullfile(outDir, 'bench');
+ext = fullfile(workRoot, 'njrb');
 if exist(ext, 'dir') ~= 7
     mkdir(ext);
 end
@@ -92,7 +92,14 @@ caseOf = cell(1, nR);
 methOf = cell(1, nR);
 for i = 1:nR
     parts = strsplit(rf(i).name, '__');
-    if numel(parts) >= 3
+    keep = true(1, numel(parts));
+    for k = 1:numel(parts)
+        if ~isempty(regexp(parts{k}, '^R\d+$', 'once'))
+            keep(k) = false;
+        end
+    end
+    parts = parts(keep);
+    if numel(parts) >= 2
         caseOf{i} = parts{1};
         methOf{i} = parts{end};
     else
@@ -102,6 +109,7 @@ for i = 1:nR
     end
 end
 methods = unique(methOf);
+methods = methods(~contains(methods, 'DIVERSITY', 'IgnoreCase', true));
 nM = numel(methods);
 fprintf('cases %d, methods %d\n', numel(unique(caseOf)), nM);
 for i = 1:nM
@@ -208,17 +216,26 @@ ceilRaw = nan(nR, numel(CAPS), numel(NS));
 lenVec = nan(nR, 1);
 minSinr = nan(nR, 1);
 used = false(nR, 1);
+nSkip = 0;
 
 for ri = 1:nR
     caseId = caseOf{ri};
     if ~isfield(C, caseId)
         continue
     end
+    if ~any(strcmp(methods, methOf{ri}))
+        continue
+    end
     cd_ = C.(caseId);
     city = cd_.city;
     g = GRID.(city);
 
-    S2 = load(fullfile(rf(ri).folder, rf(ri).name));
+    try
+        S2 = load(fullfile(rf(ri).folder, rf(ri).name));
+    catch
+        nSkip = nSkip + 1;
+        continue
+    end
     v = [];
     fn2 = fieldnames(S2);
     for i = 1:numel(fn2)
@@ -287,8 +304,8 @@ for ri = 1:nR
     end
     used(ri) = true;
 end
-fprintf('routes used: %d of %d, length >= 100 m: %d\n', ...
-        sum(used), nR, sum(used & lenVec > 100));
+fprintf('routes used: %d of %d, skipped on load: %d, length >= 100 m: %d\n', ...
+        sum(used), nR, nSkip, sum(used & lenVec > 100));
 
 %% 9. summarise
 fprintf('\n=== mean radiated power, mW per metre of route ===\n');
