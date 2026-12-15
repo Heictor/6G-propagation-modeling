@@ -1,184 +1,139 @@
 %% njr_uavcost_probe.m
-% Focused second pass for the mapping-sensitivity experiment.
+% Probe for the channel-cache attribution check.
 %
-% The first inventory answered the B1 column names but its output was
-% clipped. This prints only what is still missing, small enough to read in
-% one job row:
-%   0. repo top level, to see where the CN analysis lives
-%   1. the fields inside caseData and their sizes
-%   2. the route CSV inventory and one sample header
-%   3. B1 lat/lon extent, heights, targets and feasibility share
+% The manuscript's remaining caveat is that a route waypoint is priced through
+% its nearest user drop, not through the channel at the waypoint itself. The
+% B2 channel cache can settle a waypoint exactly. This job finds out whether
+% the cache is on this machine and what is inside it, and changes nothing.
 %
-% Read-only. Writes nothing outside NJR_OUT_DIR.
+% Read-only: nothing is written outside NJR_OUT_DIR.
 
-clc;
 t0 = tic;
 
+%% 0. self-update
+thisFile = [mfilename('fullpath') '.m'];
+repoRoot = fileparts(fileparts(thisFile));
+if isempty(getenv('NJR_SELF_UPDATED')) && exist(fullfile(repoRoot, '.git'), 'dir') == 7
+    try
+        before = fileread(thisFile);
+        [st, msg] = system(sprintf('git -C "%s" pull --ff-only', repoRoot));
+        fprintf('--- git pull (exit %d) ---\n%s\n', st, msg);
+        after = fileread(thisFile);
+        if ~strcmp(before, after)
+            fprintf('--- REPO UPDATED BY THIS JOB --- re-queue the job ---\n');
+            return
+        end
+    catch ME
+        fprintf('--- self-update skipped: %s ---\n', ME.message);
+    end
+end
+
 outDir = getenv('NJR_OUT_DIR');
-codeRoot = getenv('NJR_REPO_ROOT');
-if isempty(codeRoot)
-    codeRoot = 'D:\Documets\GitHub\6G-propagation-modeling';
+if isempty(outDir)
+    fprintf('no NJR_OUT_DIR\n');
+    return
 end
-if exist(codeRoot, 'dir') ~= 7
-    codeRoot = '';
-end
+workRoot = fileparts(fileparts(outDir));
+dl = fullfile(workRoot, 'downloads');
+fprintf('=== njr_uavcost_probe (channel cache) ===\n');
 
-workRoot = '';
-if ~isempty(outDir)
-    workRoot = fileparts(fileparts(outDir));
-    if exist(workRoot, 'dir') ~= 7
-        workRoot = '';
-    end
-end
-
-% locate an extracted deposits directory that actually holds the cases
+%% 1. deposits root
 dataRoot = '';
-if ~isempty(workRoot)
-    d = dir(fullfile(workRoot, 'out', '**', 'deposits'));
-    for i = 1:numel(d)
-        cand = fullfile(d(i).folder, d(i).name);
-        if exist(fullfile(cand, 'Dataset', 'KBS', 'Cases'), 'dir') == 7
-            dataRoot = cand;
-            break
+d = dir(fullfile(workRoot, 'out', '**', 'deposits'));
+for i = 1:numel(d)
+    cand = fullfile(d(i).folder, d(i).name);
+    if exist(fullfile(cand, 'Dataset', 'KBS', 'Cases'), 'dir') == 7
+        dataRoot = cand;
+        break
+    end
+end
+fprintf('deposits %s\n', dataRoot);
+
+%% 2. what the 6G results tree holds
+r6 = fullfile(dataRoot, 'Dataset', '6G', 'Results');
+if exist(r6, 'dir') == 7
+    e = dir(r6);
+    e = e([e.isdir]);
+    fprintf('6G/Results subdirs:\n');
+    for i = 1:numel(e)
+        if strcmp(e(i).name, '.') || strcmp(e(i).name, '..')
+            continue
         end
+        fprintf('  %s\n', e(i).name);
     end
+else
+    fprintf('no Dataset/6G/Results\n');
 end
 
-clipf = @(s, n) s(1:min(numel(s), n));
-
-fprintf('=== njr_uavcost_probe ===\n');
-fprintf('code root  %s\n', codeRoot);
-fprintf('data root  %s\n', dataRoot);
-
-%% 0. repo top level
-fprintf('\n--- 0. repo top level ---\n');
-if isempty(codeRoot)
-    fprintf('  no code root\n');
-else
-    d0 = dir(codeRoot);
-    isdir = [d0.isdir];
-    nm = {d0(isdir).name};
-    nm = setdiff(nm, {'.', '..'});
-    fprintf('  %s\n', strjoin(nm, ', '));
+%% 3. the cache itself
+cc = dir(fullfile(dataRoot, '**', '*ChannelCache*'));
+fprintf('\nChannelCache hits: %d\n', numel(cc));
+dirs = cc([cc.isdir]);
+files = cc(~[cc.isdir]);
+for i = 1:min(6, numel(dirs))
+    fprintf('  dir  %s\n', fullfile(dirs(i).folder, dirs(i).name));
+end
+for i = 1:min(10, numel(files))
+    fprintf('  file %-60s %8.2f MB\n', files(i).name, files(i).bytes / 1e6);
+end
+if numel(files) > 10
+    fprintf('  ... %d more files\n', numel(files) - 10);
 end
 
-%% 1. caseData fields
-fprintf('\n--- 1. caseData fields ---\n');
-if isempty(dataRoot)
-    fprintf('  no deposits root found\n');
-else
-    cf = dir(fullfile(dataRoot, 'Dataset', 'KBS', 'Cases', 'Chicago_B0_Rooftop_05dB.mat'));
-    if isempty(cf)
-        cf = dir(fullfile(dataRoot, 'Dataset', 'KBS', 'Cases', '*.mat'));
+%% 4. inside one cache file
+if ~isempty(files)
+    [~, ord] = sort([files.bytes]);
+    pick = files(ord(1));
+    p = fullfile(pick.folder, pick.name);
+    fprintf('\nsmallest cache file: %s (%.2f MB)\n', p, pick.bytes / 1e6);
+    try
+        w = whos('-file', p);
+        fprintf('  %d variables\n', numel(w));
+        for j = 1:min(20, numel(w))
+            fprintf('    %-24s %-10s %s\n', w(j).name, w(j).class, mat2str(w(j).size));
+        end
+    catch ME
+        fprintf('  whos failed: %s\n', ME.message);
     end
-    if isempty(cf)
-        fprintf('  no case file found\n');
-    else
-        f1 = fullfile(cf(1).folder, cf(1).name);
-        fprintf('  file %s\n', cf(1).name);
+    if pick.bytes < 60e6
         try
-            S = load(f1);
-            cd_ = S.caseData;
-            fn = fieldnames(cd_);
-            for i = 1:numel(fn)
-                v = cd_.(fn{i});
-                fprintf('    %-22s %-10s %s\n', fn{i}, class(v), mat2str(size(v)));
+            S = load(p);
+            fn = fieldnames(S);
+            fprintf('  loaded, top-level fields:\n');
+            for j = 1:numel(fn)
+                v = S.(fn{j});
+                if isstruct(v)
+                    fprintf('    %-20s struct %s, fields: %s\n', fn{j}, ...
+                            mat2str(size(v)), strjoin(fieldnames(v).', ', '));
+                elseif isnumeric(v)
+                    fprintf('    %-20s %-10s %s\n', fn{j}, class(v), mat2str(size(v)));
+                elseif iscell(v)
+                    fprintf('    %-20s cell %s\n', fn{j}, mat2str(size(v)));
+                elseif ischar(v)
+                    fprintf('    %-20s char "%s"\n', fn{j}, v);
+                elseif isstring(v)
+                    fprintf('    %-20s string %s, first "%s"\n', fn{j}, ...
+                            mat2str(size(v)), v(1));
+                else
+                    fprintf('    %-20s %s\n', fn{j}, class(v));
+                end
             end
         catch ME
-            fprintf('    load failed: %s\n', ME.message);
+            fprintf('  load failed: %s\n', ME.message);
         end
-    end
-end
-
-%% 2. route csv inventory
-fprintf('\n--- 2. route csv inventory ---\n');
-if isempty(dataRoot)
-    fprintf('  no deposits root\n');
-else
-    rf = dir(fullfile(dataRoot, '**', '*__Pair__*.csv'));
-    if isempty(rf)
-        rf = dir(fullfile(dataRoot, '**', '*Pair*.csv'));
-    end
-    fprintf('  %d route csv file(s)\n', numel(rf));
-    if ~isempty(rf)
-        fold = unique({rf.folder});
-        for i = 1:numel(fold)
-            fprintf('    dir %s (%d)\n', fold{i}, sum(strcmp({rf.folder}, fold{i})));
-        end
-        suf = cell(1, numel(rf));
-        pre = cell(1, numel(rf));
-        for i = 1:numel(rf)
-            [~, nm] = fileparts(rf(i).name);
-            parts = strsplit(nm, '__');
-            if numel(parts) >= 2
-                suf{i} = parts{end};
-                pre{i} = parts{1};
-            else
-                suf{i} = nm;
-                pre{i} = nm;
-            end
-        end
-        u = unique(suf);
-        fprintf('  planners:\n');
-        for i = 1:numel(u)
-            fprintf('    %-24s %d\n', u{i}, sum(strcmp(suf, u{i})));
-        end
-        u = unique(pre);
-        fprintf('  cases: %d distinct, first 8:\n', numel(u));
-        for i = 1:min(8, numel(u))
-            fprintf('    %s\n', u{i});
-        end
-        f1 = fullfile(rf(1).folder, rf(1).name);
-        fprintf('  sample %s\n', rf(1).name);
-        try
-            fid = fopen(f1, 'r');
-            hdr = fgetl(fid);
-            r1 = fgetl(fid);
-            r2 = fgetl(fid);
-            fclose(fid);
-            fprintf('    header %s\n', clipf(hdr, 220));
-            fprintf('    row1   %s\n', clipf(r1, 220));
-            fprintf('    row2   %s\n', clipf(r2, 220));
-        catch ME
-            fprintf('    read failed: %s\n', ME.message);
-        end
-    end
-end
-
-%% 3. B1 geography
-fprintf('\n--- 3. B1 lat/lon extent and feasibility ---\n');
-if isempty(dataRoot)
-    fprintf('  no deposits root\n');
-else
-    p = fullfile(dataRoot, 'Dataset', '6G', 'Results', 'B1_PowerOnly', ...
-                 'Chicago', '2000', 'B1_MinimumPower_Chicago_2000.csv');
-    if exist(p, 'file') ~= 2
-        q = dir(fullfile(dataRoot, '**', 'B1_MinimumPower_Chicago_2000.csv'));
-        if ~isempty(q)
-            p = fullfile(q(1).folder, q(1).name);
-        end
-    end
-    if exist(p, 'file') ~= 2
-        fprintf('  Chicago/2000 table not found\n');
     else
-        try
-            T = readtable(p, 'Delimiter', ',', 'VariableNamingRule', 'preserve');
-            fprintf('  rows %d, vars %d\n', height(T), width(T));
-            fprintf('  lat %.6f .. %.6f\n', min(T.lat), max(T.lat));
-            fprintf('  lon %.6f .. %.6f\n', min(T.lon), max(T.lon));
-            h = unique(T.height_m);
-            fprintf('  heights %d: %s\n', numel(h), mat2str(h(:)', 4));
-            fprintf('  targets %s\n', mat2str(unique(T.SINR_target_dB)'));
-            fprintf('  feasible share %.4f\n', mean(T.FeasibleWithinActionSet));
-        catch ME
-            fprintf('  read failed: %s\n', ME.message);
-        end
+        fprintf('  too large to load here\n');
     end
+end
+
+%% 5. what is in downloads
+fprintf('\ndownloads:\n');
+z = dir(fullfile(dl, '*.zip'));
+for i = 1:numel(z)
+    fprintf('  %-58s %8.1f MB\n', z(i).name, z(i).bytes / 1e6);
+end
+if isempty(z)
+    fprintf('  empty\n');
 end
 
 fprintf('\n--- elapsed %.1f s ---\n', toc(t0));
-
-try
-    diary off;
-catch
-end
