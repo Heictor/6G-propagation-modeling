@@ -31,9 +31,11 @@ if isempty(getenv('NJR_SELF_UPDATED')) && exist(fullfile(repoRoot, '.git'), 'dir
         fprintf('--- git pull (exit %d) ---\n%s\n', st, msg);
         after = fileread(thisFile);
         if ~strcmp(before, after)
-            fprintf('--- script changed on disk, re-running the new copy ---\n');
-            setenv('NJR_SELF_UPDATED', '1');
-            run(thisFile);
+            % Re-running the file from inside itself still executes the copy
+            % MATLAB has already parsed, so stop and let the caller queue
+            % another job, which starts a fresh process on the new file.
+            fprintf('--- REPO UPDATED BY THIS JOB ---\n');
+            fprintf('--- this process is still on the previous copy; stopping. Re-queue the job. ---\n');
             return
         end
     catch ME
