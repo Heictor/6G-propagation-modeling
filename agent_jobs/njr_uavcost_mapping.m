@@ -15,8 +15,31 @@
 %
 % Read-only with respect to the deposits.
 
-clc;
 t0 = tic;
+
+%% 0. self-update
+% The runner pulls the repository when it starts, not before each job, so a
+% script edited after that start would run from a stale copy. Pull here and
+% re-run this file if the pull changed it. Skipped once already updated, and
+% harmless if git is unavailable.
+thisFile = [mfilename('fullpath') '.m'];
+repoRoot = fileparts(fileparts(thisFile));
+if isempty(getenv('NJR_SELF_UPDATED')) && exist(fullfile(repoRoot, '.git'), 'dir') == 7
+    try
+        before = fileread(thisFile);
+        [st, msg] = system(sprintf('git -C "%s" pull --ff-only', repoRoot));
+        fprintf('--- git pull (exit %d) ---\n%s\n', st, msg);
+        after = fileread(thisFile);
+        if ~strcmp(before, after)
+            fprintf('--- script changed on disk, re-running the new copy ---\n');
+            setenv('NJR_SELF_UPDATED', '1');
+            run(thisFile);
+            return
+        end
+    catch ME
+        fprintf('--- self-update skipped: %s ---\n', ME.message);
+    end
+end
 
 TARGET = 5;
 CAPS = [Inf 40 25 15];
