@@ -114,7 +114,8 @@ end
 caseOf = cell(1, nR);
 methOf = cell(1, nR);
 for i = 1:nR
-    parts = strsplit(rf(i).name, '__');
+    [~, base0] = fileparts(rf(i).name);   % strip .mat first: last token is R001.mat
+    parts = strsplit(base0, '__');
     keep = true(1, numel(parts));
     for k = 1:numel(parts)
         if ~isempty(regexp(parts{k}, '^R\d+$', 'once'))
@@ -126,9 +127,8 @@ for i = 1:nR
         caseOf{i} = parts{1};
         methOf{i} = parts{end};
     else
-        [~, base] = fileparts(rf(i).name);
-        caseOf{i} = base;
-        methOf{i} = base;
+        caseOf{i} = base0;
+        methOf{i} = base0;
     end
 end
 methods = unique(methOf);
