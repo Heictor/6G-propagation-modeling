@@ -49,91 +49,47 @@ for i = 1:numel(d)
 end
 fprintf('deposits %s\n', dataRoot);
 
-%% 2. what the 6G results tree holds
-r6 = fullfile(dataRoot, 'Dataset', '6G', 'Results');
-if exist(r6, 'dir') == 7
-    e = dir(r6);
-    e = e([e.isdir]);
-    fprintf('6G/Results subdirs:\n');
-    for i = 1:numel(e)
-        if strcmp(e(i).name, '.') || strcmp(e(i).name, '..')
-            continue
-        end
-        fprintf('  %s\n', e(i).name);
-    end
+%% 2. recordKeys: how the cache is indexed
+ccd = fullfile(dataRoot, 'Dataset', '6G', 'Results', 'B2_ChannelCache');
+f = dir(fullfile(ccd, 'B2_ChannelCache_Chicago_2000.mat'));
+if isempty(f)
+    fprintf('no Chicago 2000 cache\n');
 else
-    fprintf('no Dataset/6G/Results\n');
+    p = fullfile(f(1).folder, f(1).name);
+    S = load(p, 'recordKeys', 'ueCount', 'city');
+    K = S.recordKeys;
+    fprintf('\nrecordKeys %d rows x %d cols, ueCount %d\n', height(K), width(K), S.ueCount);
+    vn = K.Properties.VariableNames;
+    fprintf('vars: %s\n', strjoin(vn, ', '));
+    disp(K(1:min(4, height(K)), :));
+    fprintf('rows vs ueCount*21: %d vs %d\n', height(K), S.ueCount * 21);
 end
 
-%% 3. the cache itself
-cc = dir(fullfile(dataRoot, '**', '*ChannelCache*'));
-fprintf('\nChannelCache hits: %d\n', numel(cc));
-dirs = cc([cc.isdir]);
-files = cc(~[cc.isdir]);
-for i = 1:min(6, numel(dirs))
-    fprintf('  dir  %s\n', fullfile(dirs(i).folder, dirs(i).name));
-end
-for i = 1:min(10, numel(files))
-    fprintf('  file %-60s %8.2f MB\n', files(i).name, files(i).bytes / 1e6);
-end
-if numel(files) > 10
-    fprintf('  ... %d more files\n', numel(files) - 10);
-end
-
-%% 4. inside one cache file
-if ~isempty(files)
-    [~, ord] = sort([files.bytes]);
-    pick = files(ord(1));
-    p = fullfile(pick.folder, pick.name);
-    fprintf('\nsmallest cache file: %s (%.2f MB)\n', p, pick.bytes / 1e6);
-    try
-        w = whos('-file', p);
-        fprintf('  %d variables\n', numel(w));
-        for j = 1:min(20, numel(w))
-            fprintf('    %-24s %-10s %s\n', w(j).name, w(j).class, mat2str(w(j).size));
-        end
-    catch ME
-        fprintf('  whos failed: %s\n', ME.message);
+%% 3. where the beam decisions live
+for nm = {'B2_Hybrid_SVD_DFT', 'B2_Only'}
+    dd = fullfile(dataRoot, 'Dataset', '6G', 'Results', nm{1});
+    if exist(dd, 'dir') ~= 7
+        fprintf('\nno %s\n', nm{1});
+        continue
     end
-    if pick.bytes < 60e6
+    g = dir(fullfile(dd, '**', '*.mat'));
+    fprintf('\n%s: %d mat files\n', nm{1}, numel(g));
+    for i = 1:min(4, numel(g))
+        fprintf('  %s (%.2f MB)\n', g(i).name, g(i).bytes / 1e6);
+    end
+    if ~isempty(g)
+        [~, ord] = sort([g.bytes]);
+        p = fullfile(g(ord(1)).folder, g(ord(1)).name);
+        fprintf('  whos %s\n', p);
         try
-            S = load(p);
-            fn = fieldnames(S);
-            fprintf('  loaded, top-level fields:\n');
-            for j = 1:numel(fn)
-                v = S.(fn{j});
-                if isstruct(v)
-                    fprintf('    %-20s struct %s, fields: %s\n', fn{j}, ...
-                            mat2str(size(v)), strjoin(fieldnames(v).', ', '));
-                elseif isnumeric(v)
-                    fprintf('    %-20s %-10s %s\n', fn{j}, class(v), mat2str(size(v)));
-                elseif iscell(v)
-                    fprintf('    %-20s cell %s\n', fn{j}, mat2str(size(v)));
-                elseif ischar(v)
-                    fprintf('    %-20s char "%s"\n', fn{j}, v);
-                elseif isstring(v)
-                    fprintf('    %-20s string %s, first "%s"\n', fn{j}, ...
-                            mat2str(size(v)), v(1));
-                else
-                    fprintf('    %-20s %s\n', fn{j}, class(v));
-                end
+            w = whos('-file', p);
+            for j = 1:min(14, numel(w))
+                fprintf('    %-24s %-10s %s\n', w(j).name, w(j).class, mat2str(w(j).size));
             end
         catch ME
-            fprintf('  load failed: %s\n', ME.message);
+            fprintf('    whos failed: %s\n', ME.message);
         end
-    else
-        fprintf('  too large to load here\n');
     end
-end
-
-%% 5. what is in downloads
-fprintf('\ndownloads:\n');
-z = dir(fullfile(dl, '*.zip'));
-for i = 1:numel(z)
-    fprintf('  %-58s %8.1f MB\n', z(i).name, z(i).bytes / 1e6);
-end
-if isempty(z)
-    fprintf('  empty\n');
 end
 
 fprintf('\n--- elapsed %.1f s ---\n', toc(t0));
