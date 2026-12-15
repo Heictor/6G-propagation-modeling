@@ -79,7 +79,7 @@ if isempty(dataRoot)
 end
 
 %% 3. the deposited per-route metrics
-RP = struct('have', false, 'L', [], 'minS', [], 'key', {{}});
+RP = struct('have', false);
 rp = dir(fullfile(ext, '**', 'KBS_Benchmark_Report.mat'));
 if isempty(rp)
     fprintf('no KBS_Benchmark_Report.mat found\n');
@@ -94,43 +94,24 @@ else
         fprintf('routeRows vars: %s\n', strjoin(vn, ', '));
         k = min(3, height(T));
         disp(T(1:k, 1:min(10, width(T))));
-        kf = ''; kl = ''; ks = '';
-        for i = 1:numel(vn)
-            v = lower(vn{i});
-            if isempty(kf) && ~isempty(strfind(v, 'file'))
-                kf = vn{i};
+        need = {'CaseID', 'PairID', 'Method', 'Replicate', 'Length_m', 'MinSINR_dB'};
+        if all(ismember(need, vn))
+            T = T(T.Threshold_dB == TARGET, :);
+            keys = strings(height(T), 1);
+            for i = 1:height(T)
+                keys(i) = sprintf('%s|%d|%s|%d', string(T.CaseID(i)), ...
+                                  T.PairID(i), string(T.Method(i)), T.Replicate(i));
             end
-            if isempty(kl) && ~isempty(strfind(v, 'length'))
-                kl = vn{i};
-            end
-            if isempty(ks) && ~isempty(strfind(v, 'sinr'))
-                ks = vn{i};
-            end
-        end
-        fprintf('key col: %s | length col: %s | sinr col: %s\n', kf, kl, ks);
-        if ~isempty(kl) && ~isempty(ks)
-            keyv = {};
-            if ~isempty(kf)
-                keyv = cellstr(string(T.(kf)));
-            else
-                for i = 1:numel(vn)
-                    if iscellstr(T.(vn{i})) || isstring(T.(vn{i}))
-                        s = cellstr(string(T.(vn{i})));
-                        if ~isempty(s) && ~isempty(strfind(s{1}, '__'))
-                            keyv = s;
-                            fprintf('using %s as the filename key\n', vn{i});
-                            break
-                        end
-                    end
-                end
-            end
-            if ~isempty(keyv)
-                RP.have = true;
-                RP.key = keyv;
-                RP.L = double(T.(kl));
-                RP.minS = double(T.(ks));
-                fprintf('joined on %d keys\n', numel(keyv));
-            end
+            RP.have = true;
+            RP.map = containers.Map(cellstr(keys), num2cell(1:height(T)));
+            RP.L = double(T.Length_m);
+            RP.minS = double(T.MinSINR_dB);
+            RP.p05 = double(T.P05SINR_dB);
+            RP.meanS = double(T.MeanSINR_dB);
+            fprintf('report rows at %d dB: %d, of which Length_m > 100: %d\n', ...
+                    TARGET, height(T), sum(T.Length_m > 100));
+        else
+            fprintf('report lacks one of the expected columns\n');
         end
     end
 end
@@ -149,8 +130,18 @@ fprintf('route files: %d\n', nR);
 
 caseOf = cell(1, nR);
 methOf = cell(1, nR);
+pairOf = nan(1, nR);
+repOf = nan(1, nR);
 for i = 1:nR
     [~, base0] = fileparts(rf(i).name);
+    tp = regexp(base0, '__P(\d+)', 'tokens', 'once');
+    tr = regexp(base0, '__R(\d+)', 'tokens', 'once');
+    if ~isempty(tp)
+        pairOf(i) = str2double(tp{1});
+    end
+    if ~isempty(tr)
+        repOf(i) = str2double(tr{1});
+    end
     parts = strsplit(base0, '__');
     keep = true(1, numel(parts));
     for k = 1:numel(parts)
@@ -248,6 +239,8 @@ lenVox = nan(nR, 1);
 lenT = nan(nR, 1);
 minSField = nan(nR, 1);
 minST = nan(nR, 1);
+p05T = nan(nR, 1);
+meanST = nan(nR, 1);
 used = false(nR, 1);
 matched = false(nR, 1);
 
@@ -260,10 +253,13 @@ for ri = 1:nR
         continue
     end
     if RP.have
-        loc = find(strcmp(RP.key, rf(ri).name), 1);
-        if ~isempty(loc)
+        kk = sprintf('%s|%d|%s|%d', caseId, pairOf(ri), methOf{ri}, repOf(ri));
+        if isKey(RP.map, kk)
+            loc = RP.map(kk);
             lenT(ri) = RP.L(loc);
             minST(ri) = RP.minS(loc);
+            p05T(ri) = RP.p05(loc);
+            meanST(ri) = RP.meanS(loc);
             matched(ri) = true;
         end
     end
@@ -370,6 +366,16 @@ for a = 1:2
             end
         end
     end
+end
+
+fprintf('\n=== cost per metre against the report SINR columns, report length ===\n');
+ok = used & ~isnan(lenT) & lenT > 100;
+if sum(ok) > 10
+    perM = costRaw(ok, 1, 1) ./ lenT(ok);
+    fprintf('  n = %d\n', sum(ok));
+    fprintf('    MinSINR_dB   r = %+.3f\n', pearson_(perM, minST(ok)));
+    fprintf('    P05SINR_dB   r = %+.3f\n', pearson_(perM, p05T(ok)));
+    fprintf('    MeanSINR_dB  r = %+.3f\n', pearson_(perM, meanST(ok)));
 end
 
 fprintf('\n--- elapsed %.1f s ---\n', toc(t0));
