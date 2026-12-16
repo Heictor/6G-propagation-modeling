@@ -49,46 +49,76 @@ for i = 1:numel(d)
 end
 fprintf('deposits %s\n', dataRoot);
 
-%% 2. recordKeys: how the cache is indexed
-ccd = fullfile(dataRoot, 'Dataset', '6G', 'Results', 'B2_ChannelCache');
-f = dir(fullfile(ccd, 'B2_ChannelCache_Chicago_2000.mat'));
-if isempty(f)
-    fprintf('no Chicago 2000 cache\n');
+%% 2. the B2 archive, listed without extracting
+z = dir(fullfile(dl, 'FR3_B2_BeamControl*.zip'));
+if isempty(z)
+    fprintf('\nno FR3 B2 archive in downloads\n');
 else
-    p = fullfile(f(1).folder, f(1).name);
-    S = load(p, 'recordKeys', 'ueCount', 'city');
-    K = S.recordKeys;
-    fprintf('\nrecordKeys %d rows x %d cols, ueCount %d\n', height(K), width(K), S.ueCount);
-    vn = K.Properties.VariableNames;
-    fprintf('vars: %s\n', strjoin(vn, ', '));
-    disp(K(1:min(4, height(K)), :));
-    fprintf('rows vs ueCount*21: %d vs %d\n', height(K), S.ueCount * 21);
+    pz = fullfile(dl, z(1).name);
+    fprintf('\narchive %s (%.1f MB)\n', z(1).name, z(1).bytes / 1e6);
+    try
+        jf = java.util.zip.ZipFile(pz);
+        e = jf.entries();
+        nm = {};
+        while e.hasMoreElements()
+            nm{end+1} = char(e.nextElement().getName());
+        end
+        jf.close();
+        fprintf('  %d entries\n', numel(nm));
+        pats = {'ChannelCache', 'Hybrid', 'SVD', 'B2_Only', 'Selection', 'Beam'};
+        for k = 1:numel(pats)
+            hit = nm(contains(nm, pats{k}, 'IgnoreCase', true));
+            fprintf('  %-14s %d\n', pats{k}, numel(hit));
+            for i = 1:min(6, numel(hit))
+                fprintf('      %s\n', hit{i});
+            end
+        end
+    catch ME
+        fprintf('  listing failed: %s\n', ME.message);
+    end
 end
 
-%% 3. where the beam decisions live
-for nm = {'B2_Hybrid_SVD_DFT', 'B2_Only'}
-    dd = fullfile(dataRoot, 'Dataset', '6G', 'Results', nm{1});
-    if exist(dd, 'dir') ~= 7
-        fprintf('\nno %s\n', nm{1});
-        continue
-    end
-    g = dir(fullfile(dd, '**', '*.mat'));
-    fprintf('\n%s: %d mat files\n', nm{1}, numel(g));
-    for i = 1:min(4, numel(g))
-        fprintf('  %s (%.2f MB)\n', g(i).name, g(i).bytes / 1e6);
-    end
-    if ~isempty(g)
-        [~, ord] = sort([g.bytes]);
-        p = fullfile(g(ord(1)).folder, g(ord(1)).name);
-        fprintf('  whos %s\n', p);
-        try
-            w = whos('-file', p);
-            for j = 1:min(14, numel(w))
-                fprintf('    %-24s %-10s %s\n', w(j).name, w(j).class, mat2str(w(j).size));
-            end
-        catch ME
-            fprintf('    whos failed: %s\n', ME.message);
+%% 3. where the cache is written: search the code
+fprintf('\ncode search for Hdesired / Rint_W / ChannelCache\n');
+pats = {'Hdesired', 'Rint_W', 'ChannelCache'};
+exts = {'*.m', '*.py'};
+nHit = 0;
+for e2 = 1:numel(exts)
+    f = dir(fullfile(repoRoot, '**', exts{e2}));
+    for i = 1:numel(f)
+        if ~isempty(strfind(f(i).folder, [filesep 'agent_jobs']))
+            continue
         end
+        p = fullfile(f(i).folder, f(i).name);
+        try
+            txt = fileread(p);
+        catch
+            continue
+        end
+        for k = 1:numel(pats)
+            if ~isempty(strfind(txt, pats{k}))
+                fprintf('  %-28s %s\n', f(i).name, pats{k});
+                nHit = nHit + 1;
+                break
+            end
+        end
+        if nHit > 25
+            break
+        end
+    end
+end
+if nHit == 0
+    fprintf('  no hits in the repository\n');
+end
+
+%% 4. beam decision outputs anywhere in the deposits
+fprintf('\nbeam / selection files in the deposits\n');
+pats4 = {'SelectedBeam', 'BeamIndex', 'B2_Selection', 'BeamDecision'};
+for k = 1:numel(pats4)
+    g = dir(fullfile(dataRoot, '**', ['*' pats4{k} '*']));
+    fprintf('  %-14s %d\n', pats4{k}, numel(g));
+    for i = 1:min(3, numel(g))
+        fprintf('      %s\n', fullfile(g(i).folder, g(i).name));
     end
 end
 
