@@ -1,14 +1,21 @@
-%% njr_uavcost_mapping_csv.m
-% Variant of njr_uavcost_mapping: take route length and minimum SINR from the
-% deposited per-route metrics (KBS_Benchmark_Report.mat, routeRows) instead of
-% recomputing them from voxel spacing and the case field.
+%% njr_uavcost_mapping.m
+% Charging-rule experiment on the 1,080 deposited routes.
 %
-% The point is to isolate one difference at a time. The first run reproduced
-% the paper's mapping distance but gave r = -0.465 against its -0.63, on 880
-% routes of at least 100 m against its 846. Either the route length or the
-% minimum-SINR definition differs. This job reports the 2 x 2 of the two
-% definitions so the gap can be attributed rather than guessed.
+% The paper prices a waypoint whose attributed user is infeasible inside the
+% discrete power set at the 40 dBm ceiling (Section 4.1). The cap sensitivity
+% showed that this charge is what carries the power-reliability correlation,
+% so the question is whether it is physics or an artefact of discretisation.
 %
+% The B1 table answers it without the channel cache: every row carries
+% ContinuousRequiredPower_dBm, the exact power needed to reach the target,
+% next to the discrete decision and its feasibility flag. This job prices the
+% same routes under three rules and correlates each with route minimum SINR:
+%
+%   discrete    selected discrete power, infeasible charged 40 dBm (the paper)
+%   continuous  continuous required power, clipped at 40 dBm
+%   unclipped   continuous required power as stored, no ceiling
+%
+% Population and length are the deposit's own: routeRows, Length_m > 100.
 % Read-only with respect to the deposits.
 
 t0 = tic;
@@ -23,7 +30,7 @@ if isempty(getenv('NJR_SELF_UPDATED')) && exist(fullfile(repoRoot, '.git'), 'dir
         fprintf('--- git pull (exit %d) ---\n%s\n', st, msg);
         after = fileread(thisFile);
         if ~strcmp(before, after)
-            fprintf('--- REPO UPDATED BY THIS JOB --- this process is on the previous copy; re-queue the job ---\n');
+            fprintf('--- REPO UPDATED BY THIS JOB --- re-queue the job ---\n');
             return
         end
     catch ME
@@ -32,9 +39,8 @@ if isempty(getenv('NJR_SELF_UPDATED')) && exist(fullfile(repoRoot, '.git'), 'dir
 end
 
 TARGET = 5;
-CAPS = [Inf 40 25 15];
-NS = [2000 4000];
 CEILING_dBm = 40;
+NUE = 2000;
 
 outDir = getenv('NJR_OUT_DIR');
 if isempty(outDir)
@@ -47,9 +53,9 @@ ext = fullfile(workRoot, 'njrb');
 if exist(ext, 'dir') ~= 7
     mkdir(ext);
 end
-fprintf('=== njr_uavcost_mapping_csv ===\n');
+fprintf('=== njr_uavcost_mapping (charging rules) ===\n');
 
-%% 1. extract
+%% 1. extract the benchmark archive
 z = dir(fullfile(dl, 'KBS_MultiAlgorithm_Benchmark*.zip'));
 if isempty(z)
     fprintf('FAIL: benchmark archive not in downloads\n');
@@ -78,41 +84,24 @@ if isempty(dataRoot)
     return
 end
 
-%% 3. the deposited per-route metrics
+%% 3. per-route metrics
 RP = struct('have', false);
 rp = dir(fullfile(ext, '**', 'KBS_Benchmark_Report.mat'));
-if isempty(rp)
-    fprintf('no KBS_Benchmark_Report.mat found\n');
-else
+if ~isempty(rp)
     R = load(fullfile(rp(1).folder, rp(1).name));
-    fn = fieldnames(R);
-    fprintf('report fields: %s\n', strjoin(fn.', ', '));
     if isfield(R, 'routeRows') && istable(R.routeRows)
         T = R.routeRows;
-        vn = T.Properties.VariableNames;
-        fprintf('routeRows %d rows x %d cols\n', height(T), width(T));
-        fprintf('routeRows vars: %s\n', strjoin(vn, ', '));
-        k = min(3, height(T));
-        disp(T(1:k, 1:min(10, width(T))));
-        need = {'CaseID', 'PairID', 'Method', 'Replicate', 'Length_m', 'MinSINR_dB'};
-        if all(ismember(need, vn))
-            T = T(T.Threshold_dB == TARGET, :);
-            keys = strings(height(T), 1);
-            for i = 1:height(T)
-                keys(i) = sprintf('%s|%d|%s|%d', string(T.CaseID(i)), ...
-                                  T.PairID(i), string(T.Method(i)), T.Replicate(i));
-            end
-            RP.have = true;
-            RP.map = containers.Map(cellstr(keys), num2cell(1:height(T)));
-            RP.L = double(T.Length_m);
-            RP.minS = double(T.MinSINR_dB);
-            RP.p05 = double(T.P05SINR_dB);
-            RP.meanS = double(T.MeanSINR_dB);
-            fprintf('report rows at %d dB: %d, of which Length_m > 100: %d\n', ...
-                    TARGET, height(T), sum(T.Length_m > 100));
-        else
-            fprintf('report lacks one of the expected columns\n');
+        T = T(T.Threshold_dB == TARGET, :);
+        keys = strings(height(T), 1);
+        for i = 1:height(T)
+            keys(i) = sprintf('%s|%d|%s|%d', string(T.CaseID(i)), ...
+                              T.PairID(i), string(T.Method(i)), T.Replicate(i));
         end
+        RP.have = true;
+        RP.map = containers.Map(cellstr(keys), num2cell(1:height(T)));
+        RP.L = double(T.Length_m);
+        RP.minS = double(T.MinSINR_dB);
+        fprintf('report rows %d, Length_m > 100: %d\n', height(T), sum(T.Length_m > 100));
     end
 end
 
@@ -126,8 +115,6 @@ for i = 1:numel(rf)
 end
 rf = rf(sel);
 nR = numel(rf);
-fprintf('route files: %d\n', nR);
-
 caseOf = cell(1, nR);
 methOf = cell(1, nR);
 pairOf = nan(1, nR);
@@ -160,8 +147,7 @@ for i = 1:nR
 end
 methods = unique(methOf);
 methods = methods(~contains(methods, 'DIVERSITY', 'IgnoreCase', true));
-nM = numel(methods);
-fprintf('cases %d, methods %d: %s\n', numel(unique(caseOf)), nM, strjoin(methods.', ', '));
+fprintf('routes %d, methods %d\n', nR, numel(methods));
 
 %% 5. case fields
 caseFiles = dir(fullfile(dataRoot, 'Dataset', 'KBS', 'Cases', '*05dB.mat'));
@@ -181,90 +167,84 @@ for i = 1:numel(caseFiles)
     end
 end
 
-%% 6. attribution tables
+%% 6. attribution and the two power arrays per city
 cities = fieldnames(GRID);
 ATT = struct();
 for ci = 1:numel(cities)
     city = cities{ci};
     g = GRID.(city);
-    for ni = 1:numel(NS)
-        nUE = NS(ni);
-        q = dir(fullfile(dataRoot, '**', sprintf('B1_MinimumPower_%s_%d.csv', city, nUE)));
-        if isempty(q)
-            fprintf('  MISSING power table %s N=%d\n', city, nUE);
-            continue
-        end
-        T3 = readtable(fullfile(q(1).folder, q(1).name), 'Delimiter', ',', ...
-                       'VariableNamingRule', 'preserve');
-        T3 = T3(T3.SINR_target_dB == TARGET, :);
-        layers = unique(T3.height_m);
-        ue = unique(T3.ue_id);
-        nU = numel(ue);
-        nL = numel(layers);
-        P = nan(nU, nL);
-        for li = 1:nL
-            rows = T3(T3.height_m == layers(li), :);
-            [~, ord] = ismember(rows.ue_id, ue);
-            pw = rows.SelectedDiscretePower_dBm;
-            pw(rows.FeasibleWithinActionSet == 0) = CEILING_dBm;
-            P(ord, li) = pw;
-        end
-        first = T3(T3.height_m == layers(1), :);
-        [~, ord] = ismember(first.ue_id, ue);
-        lat = nan(nU, 1); lon = nan(nU, 1);
-        lat(ord) = first.lat;
-        lon(ord) = first.lon;
-        lat0 = min(lat); lat1 = max(lat);
-        lon0 = min(lon); lon1 = max(lon);
-        ux = (lon - lon0) / max(lon1 - lon0, eps) * (g.Nx - 1) * g.dx;
-        uy = (lat - lat0) / max(lat1 - lat0, eps) * (g.Ny - 1) * g.dy;
-        px = (0:(g.Nx - 1)) * g.dx;
-        NNu = zeros(g.Ny, g.Nx);
-        NNd = zeros(g.Ny, g.Nx);
-        for gy = 1:g.Ny
-            yy = (gy - 1) * g.dy;
-            D = (px.' - ux.').^2 + (yy - uy.').^2;
-            [dmin, imin] = min(D, [], 2);
-            NNu(gy, :) = imin.';
-            NNd(gy, :) = sqrt(dmin).';
-        end
-        ATT.(city).(sprintf('n%d', nUE)) = struct('P', P, 'layers', layers, ...
-            'NNu', NNu, 'NNd', NNd);
+    q = dir(fullfile(dataRoot, '**', sprintf('B1_MinimumPower_%s_%d.csv', city, NUE)));
+    if isempty(q)
+        fprintf('  MISSING power table %s N=%d\n', city, NUE);
+        continue
     end
+    T3 = readtable(fullfile(q(1).folder, q(1).name), 'Delimiter', ',', ...
+                   'VariableNamingRule', 'preserve');
+    T3 = T3(T3.SINR_target_dB == TARGET, :);
+    layers = unique(T3.height_m);
+    ue = unique(T3.ue_id);
+    nU = numel(ue);
+    nL = numel(layers);
+    Pd = nan(nU, nL);
+    Pc = nan(nU, nL);
+    for li = 1:nL
+        rows = T3(T3.height_m == layers(li), :);
+        [~, ord] = ismember(rows.ue_id, ue);
+        pw = rows.SelectedDiscretePower_dBm;
+        pw(rows.FeasibleWithinActionSet == 0) = CEILING_dBm;
+        Pd(ord, li) = pw;
+        Pc(ord, li) = rows.ContinuousRequiredPower_dBm;
+    end
+    first = T3(T3.height_m == layers(1), :);
+    [~, ord] = ismember(first.ue_id, ue);
+    lat = nan(nU, 1); lon = nan(nU, 1);
+    lat(ord) = first.lat;
+    lon(ord) = first.lon;
+    lat0 = min(lat); lat1 = max(lat);
+    lon0 = min(lon); lon1 = max(lon);
+    ux = (lon - lon0) / max(lon1 - lon0, eps) * (g.Nx - 1) * g.dx;
+    uy = (lat - lat0) / max(lat1 - lat0, eps) * (g.Ny - 1) * g.dy;
+    px = (0:(g.Nx - 1)) * g.dx;
+    NNu = zeros(g.Ny, g.Nx);
+    for gy = 1:g.Ny
+        yy = (gy - 1) * g.dy;
+        D = (px.' - ux.').^2 + (yy - uy.').^2;
+        [~, imin] = min(D, [], 2);
+        NNu(gy, :) = imin.';
+    end
+    ATT.(city) = struct('Pd', Pd, 'Pc', Pc, 'layers', layers, 'NNu', NNu);
+    fin = Pc(isfinite(Pc));
+    fprintf('  %-10s continuous finite %.3f, above 40 dBm %.3f, discrete infeasible %.3f\n', ...
+            city, numel(fin) / numel(Pc), mean(fin > CEILING_dBm), ...
+            mean(Pd(:) == CEILING_dBm));
 end
 
 %% 7. walk the routes
-costRaw = nan(nR, numel(CAPS), numel(NS));
-lenVox = nan(nR, 1);
+nRule = 3;
+cost = nan(nR, nRule);
 lenT = nan(nR, 1);
-minSField = nan(nR, 1);
 minST = nan(nR, 1);
-p05T = nan(nR, 1);
-meanST = nan(nR, 1);
 used = false(nR, 1);
-matched = false(nR, 1);
+nCapWay = 0;
+nWay = 0;
+nInfWay = 0;
 
 for ri = 1:nR
     caseId = caseOf{ri};
-    if ~isfield(C, caseId)
+    if ~isfield(C, caseId) || ~any(strcmp(methods, methOf{ri}))
         continue
     end
-    if ~any(strcmp(methods, methOf{ri}))
-        continue
-    end
+    cd_ = C.(caseId);
+    g = GRID.(cd_.city);
+    A = ATT.(cd_.city);
     if RP.have
         kk = sprintf('%s|%d|%s|%d', caseId, pairOf(ri), methOf{ri}, repOf(ri));
         if isKey(RP.map, kk)
             loc = RP.map(kk);
             lenT(ri) = RP.L(loc);
             minST(ri) = RP.minS(loc);
-            p05T(ri) = RP.p05(loc);
-            meanST(ri) = RP.meanS(loc);
-            matched(ri) = true;
         end
     end
-    cd_ = C.(caseId);
-    g = GRID.(cd_.city);
     try
         S2 = load(fullfile(rf(ri).folder, rf(ri).name));
     catch
@@ -308,74 +288,46 @@ for ri = 1:nR
     ym = (iy - 1) * g.dy;
     zm = (iz - 1) * g.dz;
     ds = sqrt(diff(xm).^2 + diff(ym).^2 + diff(zm).^2);
-    L = sum(ds);
-    if L <= 0
+    if sum(ds) <= 0
         continue
     end
-    lenVox(ri) = L;
-    idx = sub2ind(size(cd_.sinr), iy, ix, iz);
-    minSField(ri) = min(cd_.sinr(idx));
+    lin = sub2ind([g.Ny g.Nx], iy, ix);
+    u = A.NNu(lin);
+    [~, lay] = min(abs(A.layers(:) - zm.'), [], 1);
+    li = sub2ind(size(A.Pd), u, lay(:));
+    pd = A.Pd(li);
+    pc = A.Pc(li);
+    pd(isnan(pd)) = CEILING_dBm;
 
-    for ni = 1:numel(NS)
-        key = sprintf('n%d', NS(ni));
-        if ~isfield(ATT.(cd_.city), key)
-            continue
-        end
-        A = ATT.(cd_.city).(key);
-        lin = sub2ind([g.Ny g.Nx], iy, ix);
-        u = A.NNu(lin);
-        dm = A.NNd(lin);
-        [~, lay] = min(abs(A.layers(:) - zm.'), [], 1);
-        pw = A.P(sub2ind(size(A.P), u, lay(:)));
-        for ci2 = 1:numel(CAPS)
-            p2 = pw;
-            p2(dm > CAPS(ci2)) = CEILING_dBm;
-            p2(isnan(p2)) = CEILING_dBm;
-            costRaw(ri, ci2, ni) = sum(p2(1:end-1) .* ds);
-        end
-    end
+    nWay = nWay + numel(ds);
+    nCapWay = nCapWay + sum(pc(1:end-1) > CEILING_dBm | ~isfinite(pc(1:end-1)));
+    nInfWay = nInfWay + sum(pd(1:end-1) == CEILING_dBm);
+
+    pcu = min(pc, CEILING_dBm);
+    pcu(~isfinite(pcu)) = CEILING_dBm;
+    pcr = pc;
+    pcr(~isfinite(pcr)) = CEILING_dBm;
+    pcr = min(pcr, 120);
+
+    cost(ri, 1) = sum(pd(1:end-1) .* ds);
+    cost(ri, 2) = sum(pcu(1:end-1) .* ds);
+    cost(ri, 3) = sum(pcr(1:end-1) .* ds);
     used(ri) = true;
 end
 
-fprintf('\nused %d routes, matched to the report %d\n', sum(used), sum(matched & used));
-fprintf('length >= 100 m: voxel %d, report %d\n', ...
-        sum(used & lenVox > 100), sum(used & lenT > 100));
+ok = used & ~isnan(lenT) & lenT > 100 & ~isnan(minST);
+fprintf('\nwaypoints %d, discrete charged at the ceiling %.3f, continuous above 40 dBm %.3f\n', ...
+        nWay, nInfWay / max(nWay, 1), nCapWay / max(nWay, 1));
+fprintf('routes used %d, population %d\n', sum(used), sum(ok));
 
-%% 8. the 2 x 2 of definitions
-lens = {lenVox, lenT};
-labs = {'voxel length', 'report length'};
-sins = {minSField, minST};
-slabs = {'field min SINR', 'report min SINR'};
-fprintf('\n=== correlation of cost per metre with minimum SINR ===\n');
-fprintf('  (paper: -0.63 on 846 routes of at least 100 m, N=2000, no cap)\n');
-for a = 1:2
-    for b = 1:2
-        Lv = lens{a};
-        Sv = sins{b};
-        ok = used & ~isnan(Lv) & Lv > 100 & ~isnan(Sv);
-        if sum(ok) < 10
-            fprintf('  %s + %s: only %d routes\n', labs{a}, slabs{b}, sum(ok));
-            continue
-        end
-        fprintf('  %-14s + %-15s n = %4d\n', labs{a}, slabs{b}, sum(ok));
-        for ni = 1:numel(NS)
-            for ci2 = [1 4]
-                perM = costRaw(ok, ci2, ni) ./ Lv(ok);
-                fprintf('      N=%-5d cap=%-5s r = %+.3f\n', NS(ni), ...
-                        num2str(CAPS(ci2)), pearson_(perM, Sv(ok)));
-            end
-        end
-    end
-end
-
-fprintf('\n=== cost per metre against the report SINR columns, report length ===\n');
-ok = used & ~isnan(lenT) & lenT > 100;
-if sum(ok) > 10
-    perM = costRaw(ok, 1, 1) ./ lenT(ok);
-    fprintf('  n = %d\n', sum(ok));
-    fprintf('    MinSINR_dB   r = %+.3f\n', pearson_(perM, minST(ok)));
-    fprintf('    P05SINR_dB   r = %+.3f\n', pearson_(perM, p05T(ok)));
-    fprintf('    MeanSINR_dB  r = %+.3f\n', pearson_(perM, meanST(ok)));
+%% 8. the three rules
+labs = {'discrete + 40 dBm ceiling', 'continuous, clipped at 40', 'continuous, unclipped'};
+fprintf('\n=== cost per metre and correlation with MinSINR_dB, n = %d ===\n', sum(ok));
+fprintf('  %-30s %10s %10s %9s\n', 'rule', 'median', 'r', 'mean');
+for r = 1:nRule
+    perM = cost(ok, r) ./ lenT(ok);
+    fprintf('  %-30s %10.1f %+10.3f %9.1f\n', labs{r}, median(perM), ...
+            pearson_(perM, minST(ok)), mean(perM));
 end
 
 fprintf('\n--- elapsed %.1f s ---\n', toc(t0));
