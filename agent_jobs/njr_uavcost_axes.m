@@ -2,15 +2,16 @@
 % Which axis is which in the deposited SINR volume.
 %
 % Section 3.2 of the manuscript says the routing case stores the field
-% indexed (z, x, y) while the radio record stores it (y, x, z). The first
-% run of this job printed the radio volume: volField is [Ny Nx Nz] with
-% xVec [1 Nx], yVec [1 Ny] and zRefined [1 Nz], so the radio record is
-% (y, x, z) as the text says, and the case volume has the same shape.
+% indexed (z, x, y) while the radio record stores it (y, x, z). The radio
+% volume carries its own axis vectors, so the order can be read off the
+% deposit: volField is [Ny Nx Nz] with xVec [1 Nx], yVec [1 Ny] and
+% zRefined [1 Nz].
 %
-% This run settles the routing side from the deposit's own numbers: the
-% Fig. 6 route CSVs carry ix, iy, iz, x_m, y_m, z_m and the field value
-% SINR_dB at each waypoint. Whichever index order reproduces that column is
-% the order the case field is stored in.
+% This run tests the routing side against the same evidence: the Fig. 6
+% route CSVs carry ix, iy, iz, x_m, y_m, z_m and the field value SINR_dB at
+% each waypoint. Each waypoint is checked against the volume's own axis
+% vectors, then the field value is recomputed under all six index orders.
+% The order that reproduces SINR_dB is the order the volume is stored in.
 %
 % Read-only with respect to the deposits.
 
@@ -37,7 +38,6 @@ if isempty(getenv('NJR_SELF_UPDATED')) && exist(fullfile(repoRoot, '.git'), 'dir
 end
 
 nrm = @(s) lower(regexprep(char(string(s)), '[^a-zA-Z0-9]', ''));
-nrm3 = @(s) nrm(regexprep(char(string(s)), '\d+dB', ''));
 
 outDir = getenv('NJR_OUT_DIR');
 if isempty(outDir)
@@ -59,66 +59,61 @@ if isempty(dataRoot)
     return
 end
 
-fprintf('=== njr_uavcost_axes (v3) ===\n');
+fprintf('=== njr_uavcost_axes (v4) ===\n');
 
-%% 1. the case volumes that exist
+%% 1. what each case file carries
 cf = dir(fullfile(dataRoot, 'Dataset', 'KBS', 'Cases', '*.mat'));
 fprintf('\n--- case files: %d ---\n', numel(cf));
-C = struct();
-cname = {};
 for i = 1:numel(cf)
-    [~, base] = fileparts(cf(i).name);
-    S = load(fullfile(cf(i).folder, cf(i).name));
-    if ~isfield(S, 'caseData')
-        fprintf('  %-36s no caseData (%s)\n', base, strjoin(fieldnames(S).', ', '));
-        continue
-    end
-    cd_ = S.caseData;
-    fnl = fieldnames(cd_);
-    % the volume field: sinrField where it exists, else the first 3-D numeric field
-    vf = '';
-    cand = {};
-    for k = 1:numel(fnl)
-        w = cd_.(fnl{k});
-        if isnumeric(w) && ndims(w) == 3
-            cand{end+1} = fnl{k}; %#ok<SAGROW>
+    try
+        S = load(fullfile(cf(i).folder, cf(i).name));
+        if isfield(S, 'caseData')
+            f2 = fieldnames(S.caseData);
+            fprintf('  %-36s %s\n', cf(i).name, strjoin(f2.', ', '));
+        else
+            fprintf('  %-36s (no caseData) %s\n', cf(i).name, strjoin(fieldnames(S).', ', '));
         end
-    end
-    if isfield(cd_, 'sinrField')
-        vf = 'sinrField';
-    elseif ~isempty(cand)
-        vf = cand{1};
-    end
-    if isempty(vf)
-        fprintf('  %-36s no 3-D field (%s)\n', base, strjoin(fnl.', ', '));
-        continue
-    end
-    vol = double(cd_.(vf));
-    sp = double(cd_.spacing_m(:).');
-    fprintf('  %-36s %-14s spacing %-12s field %s\n', base, mat2str(size(vol)), ...
-            mat2str(sp), vf);
-    C.(base) = struct('vol', vol, 'sp', sp);
-    cname{end+1} = base; %#ok<SAGROW>
-end
-fprintf('case volumes with a 3-D field: %d of %d\n', numel(cname), numel(cf));
-
-% does the case volume carry its own axis vectors?
-S0 = load(fullfile(cf(1).folder, cf(1).name));
-cd0 = S0.caseData;
-fn = fieldnames(cd0);
-fprintf('\nfields of %s\n', cf(1).name);
-for i = 1:numel(fn)
-    v = cd0.(fn{i});
-    if isnumeric(v) || islogical(v)
-        fprintf('  %-22s %-7s %s\n', fn{i}, class(v), mat2str(size(v)));
-    elseif ischar(v) || isstring(v)
-        fprintf('  %-22s char    %s\n', fn{i}, char(string(v)));
-    else
-        fprintf('  %-22s %-7s\n', fn{i}, class(v));
+    catch ME
+        fprintf('  %-36s load failed: %s\n', cf(i).name, ME.message);
     end
 end
 
-%% 2. the Fig. 6 route CSVs: field value per waypoint
+%% 2. the radio volumes, with their axis vectors
+vf = dir(fullfile(dataRoot, 'Dataset', '6G', 'Results', '**', '*volumeField.mat'));
+fprintf('\n--- radio volumes: %d ---\n', numel(vf));
+VOL = struct();
+vkey = {};
+for i = 1:numel(vf)
+    try
+        S = load(fullfile(vf(i).folder, vf(i).name));
+        if ~isfield(S, 'volField')
+            fprintf('  %s has no volField (%s)\n', vf(i).name, strjoin(fieldnames(S).', ', '));
+            continue
+        end
+        % city is the folder two levels up, radio is in the file name
+        p2 = fileparts(vf(i).folder);
+        [~, n3] = fileparts(p2);
+        radio = '';
+        if ~isempty(strfind(lower(vf(i).name), 'b2hybrid')) %#ok<STREMP>
+            radio = 'B2Hybrid';
+        elseif ~isempty(regexpi(vf(i).name, 'b0'))
+            radio = 'B0';
+        end
+        key = [nrm(n3) '|' nrm(radio)];
+        xV = double(S.xVec(:)); yV = double(S.yVec(:)); zV = double(S.zRefined(:));
+        sz = size(S.volField);
+        fprintf('  %-30s volField %-14s xVec %d [%g..%g]  yVec %d [%g..%g]  zRefined %d [%g..%g]\n', ...
+                vf(i).name, mat2str(sz), numel(xV), xV(1), xV(end), ...
+                numel(yV), yV(1), yV(end), numel(zV), zV(1), zV(end));
+        VOL.(strrep(key, '|', '_')) = struct('vol', double(S.volField), ...
+            'xV', xV, 'yV', yV, 'zV', zV, 'sz', sz, 'key', key);
+        vkey{end+1} = strrep(key, '|', '_'); %#ok<SAGROW>
+    catch ME
+        fprintf('  %s load failed: %s\n', vf(i).name, ME.message);
+    end
+end
+
+%% 3. the Fig. 6 route CSVs against the volume's own axis vectors
 q = dir(fullfile(dataRoot, '**', '*__Pair__*.csv'));
 fprintf('\n--- route csv files: %d ---\n', numel(q));
 
@@ -142,42 +137,32 @@ for fi = 1:numel(q)
         continue
     end
     caseStr = char(string(T.Case(1)));
-    k3 = nrm3(caseStr);
-    hit = '';
-    for i = 1:numel(cname)
-        if strcmp(nrm(cname{i}), nrm(caseStr))
-            hit = cname{i};
-            break
-        end
+    tok = strsplit(caseStr, '_');
+    key = '';
+    if numel(tok) >= 2
+        key = [nrm(tok{1}) '|' nrm(tok{2})];
     end
-    if isempty(hit)
-        for i = 1:numel(cname)
-            if strcmp(nrm3(cname{i}), k3)
-                hit = cname{i};
-                break
-            end
-        end
-    end
-    if isempty(hit)
-        fprintf('  %s: no case field for %s\n', q(fi).name, caseStr);
+    kk = strrep(key, '|', '_');
+    if ~isfield(VOL, kk)
+        fprintf('  %s: no radio volume for %s\n', q(fi).name, caseStr);
         continue
     end
-    cd_ = C.(hit);
-    vol = cd_.vol;
-    sz = size(vol);
-    sp = cd_.sp;
+    V = VOL.(kk);
+    vol = V.vol; sz = V.sz;
 
     ix = double(T.ix); iy = double(T.iy); iz = double(T.iz);
     ref = double(T.SINR_dB);
     xm = double(T.x_m); ym = double(T.y_m); zm = double(T.z_m);
-    % the coordinate columns against the index columns
-    ex = max(abs(xm - (ix - 1) * sp(1)));
-    ey = max(abs(ym - (iy - 1) * sp(2)));
-    ez = max(abs(zm - (iz - 1) * sp(3)));
+    okr = ix >= 1 & ix <= numel(V.xV) & iy >= 1 & iy <= numel(V.yV) & ...
+          iz >= 1 & iz <= numel(V.zV);
 
-    fprintf('\n%s  (case field %s, n %d)\n', q(fi).name, hit, numel(ix));
-    fprintf('  coordinate columns vs index columns: max |x-(ix-1)*%.0f| %.2g, |y-(iy-1)*%.0f| %.2g, |z-(iz-1)*%.0f| %.2g\n', ...
-            sp(1), ex, sp(2), ey, sp(3), ez);
+    ex = max(abs(V.xV(ix(okr)) - xm(okr)));
+    ey = max(abs(V.yV(iy(okr)) - ym(okr)));
+    ez = max(abs(V.zV(iz(okr)) - zm(okr)));
+
+    fprintf('\n%s  (volume %s, n %d)\n', q(fi).name, kk, numel(ix));
+    fprintf('  axis vectors vs csv coordinates: max |xVec(ix)-x_m| %.3g, |yVec(iy)-y_m| %.3g, |zRefined(iz)-z_m| %.3g\n', ...
+            ex, ey, ez);
 
     coord = {ix, iy, iz};
     bestLbl = ''; bestD = Inf;
@@ -205,10 +190,9 @@ for fi = 1:numel(q)
     if fi == 1
         fprintf('  first 3 waypoints:\n');
         for r0 = 1:min(3, numel(ix))
-            vA = vol(iy(r0), ix(r0), iz(r0));
-            vB = vol(ix(r0), iy(r0), iz(r0));
-            fprintf('    ix %d iy %d iz %d  x %g y %g z %g  SINR_dB %.4f  field(y,x,z) %.4f  field(x,y,z) %.4f\n', ...
-                    ix(r0), iy(r0), iz(r0), xm(r0), ym(r0), zm(r0), ref(r0), vA, vB);
+            fprintf('    ix %d iy %d iz %d  x %g y %g z %g  SINR_dB %.4f  vol(iy,ix,iz) %.4f  vol(ix,iy,iz) %.4f\n', ...
+                    ix(r0), iy(r0), iz(r0), xm(r0), ym(r0), zm(r0), ref(r0), ...
+                    vol(iy(r0), ix(r0), iz(r0)), vol(ix(r0), iy(r0), iz(r0)));
         end
     end
 end
