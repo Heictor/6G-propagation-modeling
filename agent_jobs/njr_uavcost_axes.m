@@ -59,7 +59,7 @@ if isempty(dataRoot)
     return
 end
 
-fprintf('=== njr_uavcost_axes (v4) ===\n');
+fprintf('=== njr_uavcost_axes (v5) ===\n');
 
 %% 1. what each case file carries
 cf = dir(fullfile(dataRoot, 'Dataset', 'KBS', 'Cases', '*.mat'));
@@ -114,7 +114,10 @@ for i = 1:numel(vf)
 end
 
 %% 3. the Fig. 6 route CSVs against the volume's own axis vectors
-q = dir(fullfile(dataRoot, '**', '*__Pair__*.csv'));
+q = dir(fullfile(dataRoot, '**', '*Pair*.csv'));
+if isempty(q)
+    q = dir(fullfile(dataRoot, '**', '*Pair*.CSV'));
+end
 fprintf('\n--- route csv files: %d ---\n', numel(q));
 
 ORD = [2 1 3; 1 2 3; 3 1 2; 3 2 1; 2 3 1; 1 3 2];
