@@ -59,7 +59,7 @@ if isempty(dataRoot)
     return
 end
 
-fprintf('=== njr_uavcost_axes (v2) ===\n');
+fprintf('=== njr_uavcost_axes (v3) ===\n');
 
 %% 1. the case volumes that exist
 cf = dir(fullfile(dataRoot, 'Dataset', 'KBS', 'Cases', '*.mat'));
@@ -69,17 +69,44 @@ cname = {};
 for i = 1:numel(cf)
     [~, base] = fileparts(cf(i).name);
     S = load(fullfile(cf(i).folder, cf(i).name));
+    if ~isfield(S, 'caseData')
+        fprintf('  %-36s no caseData (%s)\n', base, strjoin(fieldnames(S).', ', '));
+        continue
+    end
     cd_ = S.caseData;
-    sz = size(cd_.sinrField);
-    fprintf('  %-36s %-14s spacing %s\n', base, mat2str(sz), ...
-            mat2str(double(cd_.spacing_m(:).')));
-    C.(base) = cd_;
+    fnl = fieldnames(cd_);
+    % the volume field: sinrField where it exists, else the first 3-D numeric field
+    vf = '';
+    cand = {};
+    for k = 1:numel(fnl)
+        w = cd_.(fnl{k});
+        if isnumeric(w) && ndims(w) == 3
+            cand{end+1} = fnl{k}; %#ok<SAGROW>
+        end
+    end
+    if isfield(cd_, 'sinrField')
+        vf = 'sinrField';
+    elseif ~isempty(cand)
+        vf = cand{1};
+    end
+    if isempty(vf)
+        fprintf('  %-36s no 3-D field (%s)\n', base, strjoin(fnl.', ', '));
+        continue
+    end
+    vol = double(cd_.(vf));
+    sp = double(cd_.spacing_m(:).');
+    fprintf('  %-36s %-14s spacing %-12s field %s\n', base, mat2str(size(vol)), ...
+            mat2str(sp), vf);
+    C.(base) = struct('vol', vol, 'sp', sp);
     cname{end+1} = base; %#ok<SAGROW>
 end
+fprintf('case volumes with a 3-D field: %d of %d\n', numel(cname), numel(cf));
+
 % does the case volume carry its own axis vectors?
-cd0 = C.(cname{1});
+S0 = load(fullfile(cf(1).folder, cf(1).name));
+cd0 = S0.caseData;
 fn = fieldnames(cd0);
-fprintf('\nfields of %s\n', cname{1});
+fprintf('\nfields of %s\n', cf(1).name);
 for i = 1:numel(fn)
     v = cd0.(fn{i});
     if isnumeric(v) || islogical(v)
@@ -136,8 +163,9 @@ for fi = 1:numel(q)
         continue
     end
     cd_ = C.(hit);
-    sz = size(cd_.sinrField);
-    sp = double(cd_.spacing_m(:).');
+    vol = cd_.vol;
+    sz = size(vol);
+    sp = cd_.sp;
 
     ix = double(T.ix); iy = double(T.iy); iz = double(T.iz);
     ref = double(T.SINR_dB);
@@ -161,7 +189,7 @@ for fi = 1:numel(q)
             fprintf('  %-9s %d of %d waypoints out of bounds\n', LBL{o}, sum(~inb), numel(inb));
             continue
         end
-        val = double(cd_.sinrField(sub2ind(sz, a, b, c)));
+        val = vol(sub2ind(sz, a, b, c));
         dmax = max(abs(val - ref));
         r = corr(val(:), ref(:));
         if dmax < bestD
@@ -177,8 +205,8 @@ for fi = 1:numel(q)
     if fi == 1
         fprintf('  first 3 waypoints:\n');
         for r0 = 1:min(3, numel(ix))
-            vA = double(cd_.sinrField(iy(r0), ix(r0), iz(r0)));
-            vB = double(cd_.sinrField(ix(r0), iy(r0), iz(r0)));
+            vA = vol(iy(r0), ix(r0), iz(r0));
+            vB = vol(ix(r0), iy(r0), iz(r0));
             fprintf('    ix %d iy %d iz %d  x %g y %g z %g  SINR_dB %.4f  field(y,x,z) %.4f  field(x,y,z) %.4f\n', ...
                     ix(r0), iy(r0), iz(r0), xm(r0), ym(r0), zm(r0), ref(r0), vA, vB);
         end
