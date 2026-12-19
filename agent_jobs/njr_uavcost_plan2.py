@@ -209,11 +209,13 @@ for cf, pr, c in pairs:
     with h5py.File(c, "r") as f:
         p = np.array(f["payload"]["result"]["pathXYZ"], float)
     idx = np.round(p).astype(int) - 1
+    if idx.shape[0] != 3 and idx.shape[1] == 3:
+        idx = idx.T
     xv, yv, zv = axes[city]
-    st = (int(np.clip(idx[0, 0], 0, xv.size - 1)), int(np.clip(idx[0, 1], 0, yv.size - 1)),
-          int(np.clip(idx[0, 2], 0, zv.size - 1)))
-    gl = (int(np.clip(idx[-1, 0], 0, xv.size - 1)), int(np.clip(idx[-1, 1], 0, yv.size - 1)),
-          int(np.clip(idx[-1, 2], 0, zv.size - 1)))
+    st = (int(np.clip(idx[0, 0], 0, xv.size - 1)), int(np.clip(idx[1, 0], 0, yv.size - 1)),
+          int(np.clip(idx[2, 0], 0, zv.size - 1)))
+    gl = (int(np.clip(idx[0, -1], 0, xv.size - 1)), int(np.clip(idx[1, -1], 0, yv.size - 1)),
+          int(np.clip(idx[2, -1], 0, zv.size - 1)))
     key = (cf, st, gl)
     if key not in cache:
         cache.clear()
