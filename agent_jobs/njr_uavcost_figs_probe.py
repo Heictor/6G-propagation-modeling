@@ -1,32 +1,26 @@
 #!/usr/bin/env python3
 """Probe the runner machine for the artifacts behind the five manuscript figures.
 
-Read-only. Prints a bounded report: the runner environment, whether the Python
-interpreter that runs this job has matplotlib/numpy/pandas, and every figure,
-cost table, planner table or selection table that exists on disk.
+Read-only. Prints only the tail of its report, because the runner keeps the last
+lines of the log. Full report written to the work directory.
 """
 import os
 import sys
 
-CAP = 60
 WORK = r"C:\Users\Heictor\.notion-job-runner\work"
+SKIP = ("\\deposits\\", "\\downloads\\", "\\.git\\")
+
+rep = []
+rep.append("python %s  cwd %s" % (sys.version.split()[0], os.getcwd()))
+for m in ("numpy", "matplotlib", "pandas", "scipy"):
+    try:
+        mod = __import__(m)
+        rep.append("  module %-11s %s" % (m, getattr(mod, "__version__", "?")))
+    except Exception as exc:  # noqa: BLE001
+        rep.append("  module %-11s MISSING (%s)" % (m, exc))
 
 
-def show(title, items, n=CAP):
-    items = list(items)
-    print("== %s (%d) ==" % (title, len(items)))
-    for p in items[:n]:
-        try:
-            sz = os.path.getsize(p)
-        except OSError:
-            sz = -1
-        print("  %10d  %s" % (sz, p))
-    if len(items) > n:
-        print("  ... %d more" % (len(items) - n))
-    print()
-
-
-def walk(root, needles, maxdepth=7):
+def walk(root, needles, maxdepth=8):
     hits = []
     root = os.path.abspath(root)
     if not os.path.isdir(root):
@@ -37,57 +31,52 @@ def walk(root, needles, maxdepth=7):
             dn[:] = []
             continue
         for f in fn:
-            lf = f.lower()
-            if any(k in lf for k in needles):
-                hits.append(os.path.join(dp, f))
+            p = os.path.join(dp, f)
+            if any(s in p.lower() for s in SKIP):
+                continue
+            if any(k in f.lower() for k in needles):
+                hits.append(p)
     return sorted(hits)
 
 
-def top(root, n=40):
+for sub in ("", "downloads", "out"):
+    d = os.path.join(WORK, sub)
     try:
-        return sorted(os.listdir(root))[:n]
+        names = sorted(os.listdir(d))[:20]
     except OSError as exc:
-        return ["<%s>" % exc]
+        names = ["<%s>" % exc]
+    rep.append("== %s top level ==" % (sub or "work"))
+    rep += ["   " + n for n in names]
 
-
-def main():
-    print("cwd: %s" % os.getcwd())
-    print("python: %s" % sys.version.replace("\n", " "))
-    keys = sorted(k for k in os.environ if k.upper().startswith("NJR"))
-    print("env NJR_*: %s" % keys)
-    for k in keys:
-        print("   %s = %s" % (k, os.environ[k]))
-    print()
-
-    print("== modules ==")
-    for mod in ("numpy", "matplotlib", "pandas", "scipy"):
+for label, needles in (
+    ("png", [".png"]),
+    ("csv", [".csv"]),
+    ("uavcost/cost/planner/selection", ["uavcost", "cost", "planner", "selection"]),
+    ("mat", [".mat"]),
+):
+    h = walk(WORK, needles)
+    rep.append("== %s: %d ==" % (label, len(h)))
+    for p in h[:20]:
         try:
-            m = __import__(mod)
-            print("  %-12s %s" % (mod, getattr(m, "__version__", "?")))
-        except Exception as exc:  # noqa: BLE001
-            print("  %-12s MISSING (%s)" % (mod, exc))
-    print()
+            sz = os.path.getsize(p)
+        except OSError:
+            sz = -1
+        rep.append("  %10d %s" % (sz, p))
+    if len(h) > 20:
+        rep.append("   ... %d more" % (len(h) - 20))
 
-    print("== work dir (top level) ==")
-    for name in top(WORK):
-        print("   %s" % name)
-    print()
-    print("== downloads (top level) ==")
-    for name in top(os.path.join(WORK, "downloads")):
-        print("   %s" % name)
-    print()
-    print("== out (top level) ==")
-    for name in top(os.path.join(WORK, "out")):
-        print("   %s" % name)
-    print()
+aj = os.path.join(os.getcwd(), "agent_jobs")
+try:
+    rep.append("== agent_jobs == " + ", ".join(sorted(os.listdir(aj))[:40]))
+except OSError as exc:
+    rep.append("== agent_jobs == <%s>" % exc)
 
-    show("png figures under work", walk(WORK, [".png"]))
-    show("csv under work (cost/planner/selection/route/metric)",
-         walk(WORK, ["cost", "planner", "selection", "route", "metric", "pair"]))
-    show("mat under work (per-route / cost)",
-         walk(WORK, ["cost", "planner", "selection"]))
-    show("figures anywhere in the repo", walk(os.getcwd(), [".png"]))
+out = os.path.join(WORK, "uavcost_figs_probe.txt")
+try:
+    with open(out, "w") as fh:
+        fh.write("\n".join(rep) + "\n")
+    rep.append("full report: " + out)
+except OSError as exc:
+    rep.append("no write: %s" % exc)
 
-
-if __name__ == "__main__":
-    main()
+print("\n".join(rep[-45:]))
