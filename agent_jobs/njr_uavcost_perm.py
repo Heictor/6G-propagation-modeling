@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Find the index order that reproduces the deposited MinSINR_dB."""
+"""Find the index order that reproduces the deposited MinSINR_dB. v2."""
 import os
 import glob
 import itertools
@@ -18,49 +18,47 @@ with h5py.File(case, "r") as f:
 out.append("case field %s" % (field.shape,))
 
 cks = [c for c in sorted(glob.glob(os.path.join(WORK, "njrb", "**", "Checkpoints", "**", "Primary", "*.mat"), recursive=True))
-       if "Tokyo_B0_Rooftop_05dB" in os.path.basename(c)]
+       if "Tokyo_B0_Rooftop_05dB" in os.path.basename(c))]
 bp = glob.glob(os.path.join(WORK, "njrb", "**", "KBS_Route_Benchmark.csv"), recursive=True)[0]
 bench = pd.read_csv(bp)
-bench = bench[(bench["Threshold_dB"] == 5) & (bench["City"] == "Tokyo")]
+bench = bench[(bench["Threshold_dB"] == 5) & (bench["City"] == "Tokyo")].copy()
 bench["pair"] = bench["PairID"].astype(int)
+out.append("bench Tokyo rows %d mean MinSINR %.2f" % (len(bench), bench["MinSINR_dB"].mean()))
 
-sel = cks[:12]
 rows = []
-for fn in sel:
-    base = os.path.basename(fn).replace(".mat", "")
-    parts = base.split("__")
-    pair = int(parts[2][1:])
-    meth = parts[3]
+for fn in cks[:12]:
+    parts = os.path.basename(fn).replace(".mat", "").split("__")
+    pair, meth = int(parts[2][1:]), parts[3]
     with h5py.File(fn, "r") as f:
         p = np.array(f["payload"]["result"]["pathXYZ"], float)
     idx = np.round(p).astype(int)
     ref = bench[(bench["pair"] == pair) & (bench["Method"] == meth)]
-    refmin = float(ref["MinSINR_dB"].iloc[0]) if len(ref) else np.nan
-    rng = [(int(idx[i].min()), int(idx[i].max())) for i in range(3)]
-    rows.append((base, rng, refmin, idx))
-out.append("first route ranges %s" % rows[0][1])
-out.append("bench MinSINR mean over Tokyo %.2f" % bench["MinSINR_dB"].mean())
+    rows.append((os.path.basename(fn), idx, float(ref["MinSINR_dB"].iloc[0]) if len(ref) else np.nan))
+out.append("route ranges (min,max) per row: %s" % [(int(r[1][i].min()), int(r[1][i].max())) for i in range(3) for r in rows[:1]])
 
-best = {}
+scores = []
 for perm in itertools.permutations(range(3)):
-    errs = []
-    for base, rng, refmin, idx in rows:
+    errs, nvalid = [], 0
+    for name, idx, refmin in rows:
         a, b, c = idx[perm[0]] - 1, idx[perm[1]] - 1, idx[perm[2]] - 1
-        if a.min() < 0 or a.max() >= field.shape[0] or b.max() >= field.shape[1] or c.max() >= field.shape[2]:
-            errs.append(np.nan)
+        if (a.min() < 0 or a.max() >= field.shape[0] or b.min() < 0 or b.max() >= field.shape[1]
+                or c.min() < 0 or c.max() >= field.shape[2]):
             continue
         v = field[a, b, c]
-        errs.append(np.nanmin(v) - refmin)
-    e = np.array(errs, float)
-    best[perm] = (np.nanmean(np.abs(e)), np.isfinite(e).sum())
-for perm, (err, n) in sorted(best.items(), key=lambda kv: kv[1][0]):
-    out.append("perm %s  mean|min-ref| %.3f  valid %d/12" % (perm, err, n))
+        if not np.isfinite(v).any():
+            continue
+        nvalid += 1
+        errs.append(abs(float(np.nanmin(v)) - refmin))
+    scores.append((perm, float(np.mean(errs)) if errs else 9e9, nvalid))
+scores.sort(key=lambda s: s[1])
+for perm, err, nv in scores:
+    out.append("perm %s  mean|min-ref| %8.3f  valid %d/12" % (perm, err, nv))
 
-perm = min(best, key=lambda k: best[k][0])
-out.append("BEST perm %s" % (perm,))
-for base, rng, refmin, idx in rows[:6]:
+perm = scores[0][0]
+out.append("BEST perm %s (row0->axis%d, row1->axis%d, row2->axis%d)" % (perm + perm,))
+for name, idx, refmin in rows[:5]:
     a, b, c = idx[perm[0]] - 1, idx[perm[1]] - 1, idx[perm[2]] - 1
     v = field[a, b, c]
-    out.append("  %-40s min_field %7.2f  bench_min %6.2f  n=%d" % (base[:40], float(np.nanmin(v)), refmin, v.size))
+    out.append("  %-42s min_field %7.2f bench_min %6.2f" % (name[:42], float(np.nanmin(v)), refmin))
 
-print("\n".join(out[-40:]))
+print("\n".join(out[-30:]))
