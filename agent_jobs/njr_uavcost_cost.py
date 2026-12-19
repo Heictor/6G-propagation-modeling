@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Price the 1,080 deposited routes against the B1 power and B2 beam tables. v2: per-city axes."""
+"""Price the 1,080 deposited routes against the B1 power and B2 beam tables. v3: (ix,iy,iz) order."""
 import os
 import glob
 import math
@@ -26,24 +26,20 @@ LIM = {"Chicago": ((41.8781, 41.8845), (-87.6354, -87.6279)),
 LAYER_CAP = 40.0
 log = []
 
-# ------------------------------------------------------------- axes per city
 axes = {}
 with zipfile.ZipFile(ZIP) as z:
     names = z.namelist()
     for city in LIM:
         vn = [n for n in names if ("%s_2000" % city) in n and n.endswith("_volumeField.mat")][0]
         vp = os.path.join(TMP, os.path.basename(vn))
-        with z.open(vn) as src, open(vp, "wb") as dst:
-            dst.write(src.read())
+        if not os.path.exists(vp):
+            with z.open(vn) as src, open(vp, "wb") as dst:
+                dst.write(src.read())
         m = loadmat(vp, squeeze_me=True)
         axes[city] = (np.asarray(m["xVec"], float).ravel(), np.asarray(m["yVec"], float).ravel(),
                       np.asarray(m["zRefined"], float).ravel())
-        log.append("%s axes x=%d y=%d z=%d x[%.1f,%.1f] y[%.1f,%.1f] z[%.1f,%.1f]" % (
-            city, axes[city][0].size, axes[city][1].size, axes[city][2].size,
-            axes[city][0][0], axes[city][0][-1], axes[city][1][0], axes[city][1][-1],
-            axes[city][2][0], axes[city][2][-1]))
+        log.append("%s x=%d y=%d z=%d" % (city, axes[city][0].size, axes[city][1].size, axes[city][2].size))
 
-# ------------------------------------------------------------- tables
 tables = {}
 for city in LIM:
     b1p = os.path.join(B1ROOT, city, "2000", "B1_MinimumPower_%s_2000.csv" % city)
@@ -70,34 +66,23 @@ for city in LIM:
     tables[city] = (layers, per)
     log.append("%s rows=%d layers=%d feas=%.3f" % (city, len(df), len(layers), 1.0 - df["inf"].mean()))
 
-# ------------------------------------------------------------- routes
 cks = sorted(glob.glob(os.path.join(WORK, "njrb", "**", "Checkpoints", "**", "Primary", "*.mat"), recursive=True))
-bp = glob.glob(os.path.join(WORK, "njrb", "**", "KBS_Route_Benchmark.csv"), recursive=True)[0]
-bench = pd.read_csv(bp)
-bench = bench[bench["Threshold_dB"] == 5].copy()
-bench["pair"] = bench["PairID"].astype(int)
-
-
-def read_path(fn):
-    with h5py.File(fn, "r") as f:
-        return np.array(f["payload"]["result"]["pathXYZ"], dtype=float)
-
+log.append("checkpoints %d" % len(cks))
 
 rows, mdist = [], []
 for fn in cks:
     base = os.path.basename(fn).replace(".mat", "")
     parts = base.split("__")
     cfield, pair, method = parts[0], parts[2], parts[3]
+    city = "SaoPauLo"
     city = "SaoPaulo" if cfield.startswith("SaoPaulo") else ("Chicago" if cfield.startswith("Chicago") else "Tokyo")
     xv, yv, zv = axes[city]
     layers, per = tables[city]
-    try:
-        p = read_path(fn)
-    except Exception:
-        continue
+    with h5py.File(fn, "r") as f:
+        p = np.array(f["payload"]["result"]["pathXYZ"], float)
     idx = np.round(p).astype(int)
-    iy = np.clip(idx[0], 1, yv.size) - 1
-    ix = np.clip(idx[1], 1, xv.size) - 1
+    ix = np.clip(idx[0], 1, xv.size) - 1
+    iy = np.clip(idx[1], 1, yv.size) - 1
     iz = np.clip(idx[2], 1, zv.size) - 1
     wx, wy, wz = xv[ix], yv[iy], zv[iz]
     n = wx.size
@@ -112,31 +97,24 @@ for fn in cks:
         mdist.append(math.hypot(d, wz[k] - h))
     seg = np.sqrt(np.diff(wx) ** 2 + np.diff(wy) ** 2 + np.diff(wz) ** 2)
     L = float(seg.sum())
-    rows.append(dict(case=cfield, city=city, pair=pair, method=method, n_wp=n, length=round(L, 3),
-                     cp=float(np.sum(0.5 * (P[:-1] + P[1:]) * seg)),
-                     per_km=float(np.sum(0.5 * (P[:-1] + P[1:]) * seg)) / L * 1000.0 if L > 0 else np.nan,
+    cp = float(np.sum(0.5 * (P[:-1] + P[1:]) * seg))
+    sw = int(np.sum((txb[:-1] != txb[1:]) | (rxb[:-1] != rxb[1:])))
+    rows.append(dict(case=cfield, city=city, pair=pair, method=method, n_wp=n, length=round(L, 3), cp=cp,
+                     per_km=cp / L * 1000.0 if L > 0 else np.nan,
                      mean_power_dBm=float(10 * np.log10(P.mean() / 1000.0)),
                      peak_power_dBm=float(10 * np.log10(P.max() / 1000.0)),
-                     switches=int(np.sum((txb[:-1] != txb[1:]) | (rxb[:-1] != rxb[1:]))),
-                     sw_per_km=int(np.sum((txb[:-1] != txb[1:]) | (rxb[:-1] != rxb[1:])))/L*1000.0 if L > 0 else np.nan,
+                     switches=sw, sw_per_km=sw / L * 1000.0 if L > 0 else np.nan,
                      codebook=float(cb.mean()), infeas=float(inf.mean())))
 
 res = pd.DataFrame(rows)
 res.to_csv(os.path.join(OUT, "uavcost_per_route.csv"), index=False)
-m = res.merge(bench[["City", "pair", "Method", "Length_m", "NodeCount", "MinSINR_dB"]],
-              left_on=["city", "pair", "method"], right_on=["City", "pair", "Method"], how="left")
-m.to_csv(os.path.join(OUT, "uavcost_per_route_bench.csv"), index=False)
-log.append("routes=%d  matched=%d  mapping mean=%.1f p95=%.1f  corr(L)=%.5f" % (
-    len(res), m["Length_m"].notna().sum(), np.mean(mdist), np.percentile(mdist, 95),
-    np.corrcoef(m["length"].fillna(0), m["Length_m"].fillna(0))[0, 1]))
-log.append("method | per_km | per_route | infeas | len_calc | len_csv | minSINR")
+log.append("routes=%d mapping mean=%.1f p95=%.1f" % (len(res), np.mean(mdist), np.percentile(mdist, 95)))
 NAME = {"Dijkstra": "Dijkstra", "SWASTAR": "SW-A*", "WeightedSWASTAR": "Weighted",
         "PSOWaypoint": "PSO", "HardSINRAStar": "HardSINR", "GeometricAStar": "Geometric"}
+log.append("method      per_km  per_route  infeas   len")
 for mt, g in res.groupby("method"):
-    b = bench[bench["Method"] == mt]
-    log.append("%-11s %7.3f %7.3f %7.3f %8.1f %8.1f %6.2f" % (
-        NAME.get(mt, mt), g["per_km"].mean() / 1e6, g["cp"].mean() / 1e6, g["infeas"].mean(),
-        g["length"].mean(), b["Length_m"].mean(), b["MinSINR_dB"].mean()))
-log.append("TARGET  Dijkstra 3.478 1.900 0.101 679.0 | HardSINR 3.619 1.576 0.122 622.0 | Geometric 3.643 1.331 0.147 603.9 | PSO 3.521 3.942 0.045 1408.9 | Weighted 3.488 1.909 0.100 677.7")
+    log.append("%-11s %7.3f %9.3f %7.3f %7.1f" % (NAME.get(mt, mt), g["per_km"].mean() / 1e6,
+                                                  g["cp"].mean() / 1e6, g["infeas"].mean(), g["length"].mean()))
+log.append("TARGET Dijkstra 3.478/1.900/.101/679.0 | HardSINR 3.619/1.576/.122/622.0 | Geometric 3.643/1.331/.147/603.9 | PSO 3.521/3.942/.045/1408.9 | Weighted 3.488/1.909/.100/677.7")
 
-print("\n".join(log[-30:]))
+print("\n".join(log[-25:]))
