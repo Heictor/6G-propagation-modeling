@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Find the index order that reproduces the deposited MinSINR_dB. v2."""
+"""Find the index order that reproduces the deposited MinSINR_dB. v3."""
 import os
 import glob
 import itertools
@@ -17,8 +17,12 @@ with h5py.File(case, "r") as f:
     field = np.array(f["caseData"]["sinrField"], float)
 out.append("case field %s" % (field.shape,))
 
-cks = [c for c in sorted(glob.glob(os.path.join(WORK, "njrb", "**", "Checkpoints", "**", "Primary", "*.mat"), recursive=True))
-       if "Tokyo_B0_Rooftop_05dB" in os.path.basename(c))]
+allcks = sorted(glob.glob(os.path.join(WORK, "njrb", "**", "Checkpoints", "**", "Primary", "*.mat"), recursive=True))
+cks = []
+for c in allcks:
+    if "Tokyo_B0_Rooftop_05dB" in os.path.basename(c):
+        cks.append(c)
+
 bp = glob.glob(os.path.join(WORK, "njrb", "**", "KBS_Route_Benchmark.csv"), recursive=True)[0]
 bench = pd.read_csv(bp)
 bench = bench[(bench["Threshold_dB"] == 5) & (bench["City"] == "Tokyo")].copy()
@@ -33,16 +37,21 @@ for fn in cks[:12]:
         p = np.array(f["payload"]["result"]["pathXYZ"], float)
     idx = np.round(p).astype(int)
     ref = bench[(bench["pair"] == pair) & (bench["Method"] == meth)]
-    rows.append((os.path.basename(fn), idx, float(ref["MinSINR_dB"].iloc[0]) if len(ref) else np.nan))
-out.append("route ranges (min,max) per row: %s" % [(int(r[1][i].min()), int(r[1][i].max())) for i in range(3) for r in rows[:1]])
+    refmin = float(ref["MinSINR_dB"].iloc[0]) if len(ref) else float("nan")
+    rows.append((os.path.basename(fn), idx, refmin))
+idx0 = rows[0][1]
+out.append("row ranges: r0 %d-%d  r1 %d-%d  r2 %d-%d" % (
+    idx0[0].min(), idx0[0].max(), idx0[1].min(), idx0[1].max(), idx0[2].min(), idx0[2].max()))
 
 scores = []
 for perm in itertools.permutations(range(3)):
-    errs, nvalid = [], 0
+    errs = []
+    nvalid = 0
     for name, idx, refmin in rows:
         a, b, c = idx[perm[0]] - 1, idx[perm[1]] - 1, idx[perm[2]] - 1
-        if (a.min() < 0 or a.max() >= field.shape[0] or b.min() < 0 or b.max() >= field.shape[1]
-                or c.min() < 0 or c.max() >= field.shape[2]):
+        bad = (a.min() < 0 or a.max() >= field.shape[0] or b.min() < 0 or b.max() >= field.shape[1]
+               or c.min() < 0 or c.max() >= field.shape[2])
+        if bad:
             continue
         v = field[a, b, c]
         if not np.isfinite(v).any():
@@ -55,10 +64,10 @@ for perm, err, nv in scores:
     out.append("perm %s  mean|min-ref| %8.3f  valid %d/12" % (perm, err, nv))
 
 perm = scores[0][0]
-out.append("BEST perm %s (row0->axis%d, row1->axis%d, row2->axis%d)" % (perm + perm,))
+out.append("BEST perm %s" % (perm,))
 for name, idx, refmin in rows[:5]:
     a, b, c = idx[perm[0]] - 1, idx[perm[1]] - 1, idx[perm[2]] - 1
     v = field[a, b, c]
-    out.append("  %-42s min_field %7.2f bench_min %6.2f" % (name[:42], float(np.nanmin(v)), refmin))
+    out.append("  %-40s min_field %7.2f bench_min %6.2f" % (name[:40], float(np.nanmin(v)), refmin))
 
 print("\n".join(out[-30:]))
