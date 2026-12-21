@@ -45,7 +45,10 @@ q=parallel.pool.DataQueue; afterEach(q,@(s)fprintf('%s\n',s));
 parfor i=1:numel(J)
  item=J(i); fname=fullfile(root,sprintf('%s__P%04d.mat',item.caseid,item.pair));
  if isfile(fname)
-  send(q,sprintf('RESUME %d/%d %s P%04d',i,numel(J),item.caseid,item.pair)); continue
+  oldRec=load(fname,'rec');
+  if isfield(oldRec,'rec') && isfield(oldRec.rec,'status') && strcmp(oldRec.rec.status,'ok')
+   send(q,sprintf('RESUME %d/%d %s P%04d',i,numel(J),item.caseid,item.pair)); continue
+  end
  end
  try
   city=extractBefore(string(item.caseid),'_'); G=const.Value.(char(city));
