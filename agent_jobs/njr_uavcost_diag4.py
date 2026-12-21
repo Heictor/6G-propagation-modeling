@@ -16,7 +16,7 @@ res = pd.read_csv(os.path.join(OUT, "uavcost_routes_final.csv"))
 bench = pd.read_csv(glob.glob(os.path.join(WORK, "njrb", "**", "KBS_Route_Benchmark.csv"), recursive=True)[0])
 bench = bench[bench["Threshold_dB"] == 5].copy()
 bench["pair"] = bench["PairID"].astype(int); bench["case"] = bench["CaseID"].astype(str)
-b = bench[["case", "pair", "Method", "PlannerCost", "Length_m"]].rename(columns={"Method": "method"})
+b = bench[["case", "pair", "Method", "PlannerCost"]].rename(columns={"Method": "method"})
 m = res.merge(b, on=["case", "pair", "method"], how="left")
 out.append("PlannerCost: non-null %d  mean %.4g  min %.4g  max %.4g  corr with cost %.3f" % (
     int(m["PlannerCost"].notna().sum()), m["PlannerCost"].mean(), m["PlannerCost"].min(),
