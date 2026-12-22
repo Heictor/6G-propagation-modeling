@@ -18,7 +18,7 @@ for city,(lat,lon) in LIM.items():
  T['xx']=(T.lon-lonc)*111320*math.cos(math.radians(latc)); T['yy']=(T.lat-latc)*111320
  heights=np.sort(T.height_m.unique()); tree={}
  for h,g in T.groupby('height_m',sort=True):
-  g=g.reset_index(drop=True); infeas=g.FeasibleWithinActionSet.eq(0).to_numpy(); db=g.SelectedDiscretePower_dBm.to_numpy(float); db[infeas]=40
+  g=g.reset_index(drop=True); infeas=g.FeasibleWithinActionSet.eq(0).to_numpy(); db=g.SelectedDiscretePower_dBm.to_numpy(float,copy=True); db[infeas]=40
   assert np.all(np.isfinite(db)); tree[float(h)]=(cKDTree(g[['xx','yy']].to_numpy()),g,np.float32(10**(db/10)))
  maps[city]=(axes,heights,tree)
 
