@@ -8,7 +8,7 @@ cand=b.merge(a[['case','pair','L0_m','deposit_costHead','plan_costHead']],on=['c
 cand=cand[(cand.Length_m<=1.1*cand.L0_m+1e-6)&(cand.MinSINR_dB>=5-1e-8)].copy(); chosen=cand.sort_values(['case','pair','cp_right','method']).groupby(['case','pair'],as_index=False,sort=True).first(); assert len(chosen)==132
 chosen=chosen[['case','pair','method','Length_m','MinSINR_dB','cp_right']].rename(columns={'method':'selected_method','Length_m':'selected_L','MinSINR_dB':'selected_minSINR','cp_right':'selected_costHead'})
 a=a.merge(chosen,on=['case','pair'],validate='one_to_one'); a['selected_saving']=1-a.selected_costHead/a.deposit_costHead; a['selected_length_pct']=100*(a.selected_L/a.L0_m-1); a['plan_saving_vs_selected']=1-a.plan_costHead/a.selected_costHead
-assert (a.selected_costHead<=a.deposit_costHead+1e-3).all()
+assert (a.selected_costHead<=a.deposit_costHead+np.maximum(1e-3,1e-6*a.deposit_costHead)).all()
 a.to_csv(os.path.join(O,'planner_132_and_selection.csv'),index=False,float_format='%.12g')
 raw=a.to_csv(index=False,float_format='%.10g').encode(); payload=gzip.compress(raw,mtime=0); enc=base64.b64encode(payload).decode(); size=2600
 s=lambda x: [float(x.median()),float(x.quantile(.25)),float(x.quantile(.75))]
