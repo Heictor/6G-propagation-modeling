@@ -82,7 +82,7 @@ for r in c.itertuples(index=False):
   all_errors.append((case,pair,method,str(e))); records.append({'case':case,'pair':pair,'method':method,'valid':False,'flags':';'.join(flags)+str(e)})
 R=pd.DataFrame(records); R.to_csv(os.path.join(O,'candidate_route_validation.csv'),index=False)
 V=R[R.valid].sort_values(['case','pair','cost_head','method']).groupby(['case','pair'],sort=True,as_index=False).first()
-print('CANDIDATES',len(R),'VALID',len(R[R.valid]),'PAIRS',len(V),'ERRORS',json.dumps(all_errors[:10])); print('FLAG_COUNTS',R.flags.value_counts().to_json()); print('INVALID',R[~R.valid][['case','pair','method','flags']].head(20).to_json(orient='records'))
+print('CANDIDATES',len(R),'VALID',len(R[R.valid]),'PAIRS',len(V),'ERRORS',json.dumps(all_errors[:10])); print('FLAG_COUNTS',R['flags'].value_counts().to_json()); print('INVALID',R[~R.valid][['case','pair','method','flags']].head(20).to_json(orient='records'))
 if len(V)==132:
  V['selected_saving']=100*(1-V.cost_head/V.baseline_cost_head); V['planner_vs_selected']=100*(1-V.plan_cost_head/V.cost_head)
  V.to_csv(os.path.join(O,'verified_candidate_selection.csv'),index=False,float_format='%.12g')
