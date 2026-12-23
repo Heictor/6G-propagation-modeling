@@ -261,7 +261,7 @@ fprintf('all figures done in %.1f s\n', toc(t0));
 fprintf('=== done ===\n');
 
 %% ======================= local functions ================================
-function [M, xL, xR, yB, yT, miss] = fetchCarto(latC, lonC, xr, yr, z, cacheDir)
+function [M, xlim2, ylim2, miss] = fetchCarto(latC, lonC, xr, yr, z, cacheDir)
     kx = 111320 * cosd(latC); ky = 111320;
     lonW = lonC + xr(1) / kx; lonE = lonC + xr(2) / kx;
     latS = latC + yr(1) / ky; latN = latC + yr(2) / ky;
@@ -316,6 +316,8 @@ function [M, xL, xR, yB, yT, miss] = fetchCarto(latC, lonC, xr, yr, z, cacheDir)
     latB = atand(sinh(pi * (1 - 2 * (yt1 + 1) / n)));
     xL = (lonL - lonC) * kx; xR = (lonR - lonC) * kx;
     yB = (latB - latC) * ky; yT = (latT - latC) * ky;
+    xlim2 = [xL xR];
+    ylim2 = [yB yT];
 end
 
 function drawBase(ax, bm, xl, yl)
