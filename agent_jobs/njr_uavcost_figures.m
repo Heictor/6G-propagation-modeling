@@ -7,7 +7,7 @@
 %       SINR_3D_<City>_2000_volumeField.mat   (xVec, yVec, zRefined, volField)
 %   work\deposits\KBS_Cases_v1.0.0\Dataset\KBS\Cases\<City>_B0_Rooftop_05dB.mat
 %       caseData.obstacleMask, caseData.spacing_m
-%   OSM Carto tiles downloaded once to work\uavcost\osm_cache
+%   OSM Carto tiles cached in work\uavcost\osm_cache
 %
 % Outputs: work\uavcost\fig_scen
 %   Fig1_Scenarios_2D.png       plan-view building footprints on OSM Carto
@@ -49,6 +49,8 @@ labels = {'Chicago', 'São Paulo', 'Tokyo'};
 roiLat = {[41.8781 41.8845], [-23.569061 -23.560555], [35.68280 35.69460]};
 roiLon = {[-87.6354 -87.6279], [-46.657155 -46.647595], [139.72856 139.75384]};
 letters = 'abc';
+attrib = '© OpenStreetMap contributors (OSM Carto)';
+exag = 8;   % vertical exaggeration for the 3-D views
 
 % Interfering base-station template (same deterministic geometry as engine)
 interfTemplate = [41.884085, -87.637310; 41.885208, -87.625557; ...
@@ -101,38 +103,47 @@ for ci = 1:3
 end
 
 %% ---------------- Figure 1: plan-view scenarios on OSM Carto ----------------
-fig1 = figure('Color', 'w', 'Units', 'inches', 'Position', [1 1 7.2 2.8]);
-tl1 = tiledlayout(fig1, 1, 3, 'TileSpacing', 'compact', 'Padding', 'compact');
+fig1 = figure('Color', 'w', 'Units', 'inches', 'Position', [1 1 7.2 3.05]);
+tlo1 = tiledlayout(fig1, 2, 1, 'TileSpacing', 'none', 'Padding', 'compact');
+tl1 = tiledlayout(tlo1, 1, 3, 'TileSpacing', 'compact', 'Padding', 'compact');
 for ci = 1:3
     d = D{ci}; ax = nexttile(tl1, ci); hold(ax, 'on');
     drawBase(ax, d.bm, d.xlim, d.ylim);
     contourf(ax, d.xo, d.yo, double(d.fp), [0.5 0.5], 'FaceColor', [0.34 0.31 0.39], ...
         'FaceAlpha', 0.58, 'LineColor', [0.16 0.16 0.18], 'LineWidth', 0.25);
     drawScaleBar(ax, d.xlim, d.ylim);
-    drawAttribution(ax, d.xlim, d.ylim);
-    title(ax, sprintf('(%s) %s', letters(ci), d.label), 'FontWeight', 'normal', 'FontSize', 9);
+    title(ax, sprintf('(%s) %s', letters(ci), d.label), 'FontWeight', 'normal', 'FontSize', 9, ...
+        'Interpreter', 'none');
     xlabel(ax, 'East (m)', 'FontSize', 8);
     if ci == 1, ylabel(ax, 'North (m)', 'FontSize', 8); else, set(ax, 'YTickLabel', []); end
     set(ax, 'FontName', 'Arial', 'FontSize', 7.5, 'TickDir', 'out', 'Box', 'on');
 end
+axf = nexttile(tlo1, 2); axis(axf, 'off');
+text(axf, 0.5, 0.5, attrib, 'HorizontalAlignment', 'center', 'VerticalAlignment', 'middle', ...
+    'FontName', 'Arial', 'FontSize', 6.5, 'Interpreter', 'none', 'Color', [0.30 0.30 0.30]);
 exportgraphics(fig1, fullfile(figDir, 'Fig1_Scenarios_2D.png'), 'Resolution', 400);
 close(fig1);
 fprintf('saved Fig1_Scenarios_2D.png (%.1f s)\n', toc(t0));
 
 %% ---------------- Figure 2: 3-D building geometry on OSM Carto floor -------
-fig2 = figure('Color', 'w', 'Units', 'inches', 'Position', [1 1 7.2 3.0]);
-tl2 = tiledlayout(fig2, 1, 3, 'TileSpacing', 'compact', 'Padding', 'compact');
+fig2 = figure('Color', 'w', 'Units', 'inches', 'Position', [1 1 7.2 3.25]);
+tlo2 = tiledlayout(fig2, 2, 1, 'TileSpacing', 'none', 'Padding', 'compact');
+tl2 = tiledlayout(tlo2, 1, 3, 'TileSpacing', 'compact', 'Padding', 'compact');
 for ci = 1:3
     d = D{ci}; ax = nexttile(tl2, ci); hold(ax, 'on');
     drawFloor(ax, d.bm);
     [F, Vv] = buildingSurface(d.ob, d.xo, d.yo, d.zo, d.sp);
     patch(ax, 'Faces', F, 'Vertices', Vv, 'FaceColor', [0.42 0.42 0.48], 'FaceAlpha', 0.88, ...
         'EdgeColor', [0.18 0.18 0.20], 'LineWidth', 0.05, 'HandleVisibility', 'off');
-    set3Daxes(ax, d);
-    title(ax, sprintf('(%s) %s', letters(ci), d.label), 'FontWeight', 'normal', 'FontSize', 9);
+    title(ax, sprintf('(%s) %s', letters(ci), d.label), 'FontWeight', 'normal', 'FontSize', 9, ...
+        'Interpreter', 'none');
     xlabel(ax, 'East (m)', 'FontSize', 7.5); ylabel(ax, 'North (m)', 'FontSize', 7.5);
     if ci == 1, zlabel(ax, 'Height (m)', 'FontSize', 7.5); else, set(ax, 'ZTickLabel', []); end
+    set3Daxes(ax, d, exag);
 end
+axf = nexttile(tlo2, 2); axis(axf, 'off');
+text(axf, 0.5, 0.5, attrib, 'HorizontalAlignment', 'center', 'VerticalAlignment', 'middle', ...
+    'FontName', 'Arial', 'FontSize', 6.5, 'Interpreter', 'none', 'Color', [0.30 0.30 0.30]);
 exportgraphics(fig2, fullfile(figDir, 'Fig2_Scenarios_3D.png'), 'Resolution', 400);
 close(fig2);
 fprintf('saved Fig2_Scenarios_3D.png (%.1f s)\n', toc(t0));
@@ -154,8 +165,9 @@ fprintf('slice heights: %s m; pooled p1 %.2f p50 %.2f p99 %.2f dB\n', ...
     prctile(allv, 50), prctile(allv, 99));
 clim = [-15 25];
 
-fig3 = figure('Color', 'w', 'Units', 'inches', 'Position', [1 1 7.6 2.8]);
-tl3 = tiledlayout(fig3, 1, 3, 'TileSpacing', 'compact', 'Padding', 'compact');
+fig3 = figure('Color', 'w', 'Units', 'inches', 'Position', [1 1 7.6 3.15]);
+tlo3 = tiledlayout(fig3, 2, 1, 'TileSpacing', 'none', 'Padding', 'compact');
+tl3 = tiledlayout(tlo3, 1, 3, 'TileSpacing', 'compact', 'Padding', 'compact');
 cmap = parula(256);
 axLast = [];
 for ci = 1:3
@@ -179,17 +191,21 @@ for ci = 1:3
             'MarkerEdgeColor', 'k', 'LineStyle', 'none');
         hb2 = plot(ax, NaN, NaN, 'p', 'MarkerSize', 7, 'MarkerFaceColor', [1 0 1], ...
             'MarkerEdgeColor', 'k', 'LineStyle', 'none');
-        legend(ax, [hb1 hb2], {'Serving BS', 'Interfering BS'}, 'Location', 'northeast', ...
-            'FontSize', 6, 'Box', 'on', 'Color', 'w');
+        lg = legend(ax, [hb1 hb2], {'Serving BS', 'Interfering BS'}, 'Orientation', 'horizontal', ...
+            'FontSize', 7, 'Box', 'off');
+        lg.Layout.Tile = 'south';
     end
     drawScaleBar(ax, d.xlim, d.ylim);
-    drawAttribution(ax, d.xlim, d.ylim);
-    title(ax, sprintf('(%s) %s', letters(ci), d.label), 'FontWeight', 'normal', 'FontSize', 9);
+    title(ax, sprintf('(%s) %s', letters(ci), d.label), 'FontWeight', 'normal', 'FontSize', 9, ...
+        'Interpreter', 'none');
     xlabel(ax, 'East (m)', 'FontSize', 8);
     if ci == 1, ylabel(ax, 'North (m)', 'FontSize', 8); else, set(ax, 'YTickLabel', []); end
     set(ax, 'FontName', 'Arial', 'FontSize', 7.5, 'TickDir', 'out', 'Box', 'on');
     axLast = ax;
 end
+axf = nexttile(tlo3, 2); axis(axf, 'off');
+text(axf, 0.5, 0.5, attrib, 'HorizontalAlignment', 'center', 'VerticalAlignment', 'middle', ...
+    'FontName', 'Arial', 'FontSize', 6.5, 'Interpreter', 'none', 'Color', [0.30 0.30 0.30]);
 cb = colorbar(axLast);
 cb.Layout.Tile = 'east';
 cb.Label.String = 'SINR (dB)';
@@ -203,8 +219,9 @@ lev = [5 10 15];
 shellCols = {[0.00 0.62 0.58], [0.96 0.62 0.06], [0.66 0.09 0.22]};
 shellAlpha = [0.22 0.28 0.34];
 
-fig4 = figure('Color', 'w', 'Units', 'inches', 'Position', [1 1 7.2 3.1]);
-tl4 = tiledlayout(fig4, 1, 3, 'TileSpacing', 'compact', 'Padding', 'compact');
+fig4 = figure('Color', 'w', 'Units', 'inches', 'Position', [1 1 7.2 3.4]);
+tlo4 = tiledlayout(fig4, 2, 1, 'TileSpacing', 'none', 'Padding', 'compact');
+tl4 = tiledlayout(tlo4, 1, 3, 'TileSpacing', 'compact', 'Padding', 'compact');
 for ci = 1:3
     d = D{ci}; ax = nexttile(tl4, ci); hold(ax, 'on');
     drawFloor(ax, d.bm);
@@ -222,15 +239,20 @@ for ci = 1:3
                 'FaceAlpha', shellAlpha(q), 'EdgeColor', 'none');
         end
     end
-    set3Daxes(ax, d);
     if ci == 1
-        legend(ax, hs, {'5 dB', '10 dB', '15 dB'}, 'Location', 'northeast', 'FontSize', 6, ...
-            'Box', 'on', 'Color', 'w');
+        lg = legend(ax, hs, {'5 dB', '10 dB', '15 dB'}, 'Orientation', 'horizontal', ...
+            'FontSize', 7, 'Box', 'off');
+        lg.Layout.Tile = 'south';
     end
-    title(ax, sprintf('(%s) %s', letters(ci), d.label), 'FontWeight', 'normal', 'FontSize', 9);
+    title(ax, sprintf('(%s) %s', letters(ci), d.label), 'FontWeight', 'normal', 'FontSize', 9, ...
+        'Interpreter', 'none');
     xlabel(ax, 'East (m)', 'FontSize', 7.5); ylabel(ax, 'North (m)', 'FontSize', 7.5);
     if ci == 1, zlabel(ax, 'Height (m)', 'FontSize', 7.5); else, set(ax, 'ZTickLabel', []); end
+    set3Daxes(ax, d, exag);
 end
+axf = nexttile(tlo4, 2); axis(axf, 'off');
+text(axf, 0.5, 0.5, attrib, 'HorizontalAlignment', 'center', 'VerticalAlignment', 'middle', ...
+    'FontName', 'Arial', 'FontSize', 6.5, 'Interpreter', 'none', 'Color', [0.30 0.30 0.30]);
 exportgraphics(fig4, fullfile(figDir, 'Fig4_SINR_VolumeField.png'), 'Resolution', 400);
 close(fig4);
 fprintf('saved Fig4_SINR_VolumeField.png (%.1f s)\n', toc(t0));
@@ -270,8 +292,16 @@ function [M, xL, xR, yB, yT, miss] = fetchCarto(latC, lonC, xr, yr, z, cacheDir)
             end
             if ~ok, miss = miss + 1; continue; end
             try
-                T = imread(fn);
-                if size(T, 3) == 4, T = T(:, :, 1:3); end
+                [T, cmap] = imread(fn);
+                if ~isempty(cmap)
+                    T = uint8(255 * ind2rgb(T, cmap));
+                end
+                if size(T, 3) == 1
+                    T = repmat(T, 1, 1, 3);
+                elseif size(T, 3) == 4
+                    T = T(:, :, 1:3);
+                end
+                T = uint8(T);
                 if size(T, 1) ~= 256 || size(T, 2) ~= 256, miss = miss + 1; continue; end
                 r = (yt - yt0) * 256 + (1:256); c = (xt - xt0) * 256 + (1:256);
                 M(r, c, :) = T;
@@ -304,12 +334,13 @@ function drawFloor(ax, bm)
         'FaceColor', 'texturemap', 'EdgeColor', 'none', 'HandleVisibility', 'off');
 end
 
-function set3Daxes(ax, d)
-    daspect(ax, [1 1 4]);
+function set3Daxes(ax, d, exag)
+    view(ax, -37.5, 32);
     xlim(ax, d.xlim); ylim(ax, d.ylim); zlim(ax, [0 100]);
-    view(ax, -37.5, 28);
     grid(ax, 'on'); box(ax, 'on');
     set(ax, 'FontName', 'Arial', 'FontSize', 7, 'TickDir', 'out', 'ZDir', 'normal');
+    set(ax, 'DataAspectRatioMode', 'manual', 'DataAspectRatio', [1 1 exag]);
+    set(ax, 'DataAspectRatioMode', 'manual', 'DataAspectRatio', [1 1 exag]);
 end
 
 function [F, V] = buildingSurface(ob, xo, yo, zo, sp)
@@ -333,12 +364,4 @@ function drawScaleBar(ax, xl, yl)
     text(ax, x0 + len / 2, y0 + 1.4 * h, sprintf('%d m', len), 'HorizontalAlignment', 'center', ...
         'VerticalAlignment', 'bottom', 'FontSize', 6.5, 'FontName', 'Arial', 'Color', 'k', ...
         'HandleVisibility', 'off');
-end
-
-function drawAttribution(ax, xl, yl)
-    text(ax, xl(2) - 0.012 * diff(xl), yl(1) + 0.012 * diff(yl), ...
-        '\copyright OpenStreetMap contributors (OSM Carto)', ...
-        'HorizontalAlignment', 'right', 'VerticalAlignment', 'bottom', 'FontSize', 5.5, ...
-        'FontName', 'Arial', 'Color', [0.15 0.15 0.15], 'BackgroundColor', [1 1 1], ...
-        'Margin', 1, 'HandleVisibility', 'off');
 end
