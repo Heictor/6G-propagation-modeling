@@ -126,7 +126,7 @@ close(fig1);
 fprintf('saved Fig1_Scenarios_2D.png (%.1f s)\n', toc(t0));
 
 %% ---------------- Figure 2: 3-D building geometry on OSM Carto floor -------
-fig2 = figure('Color', 'w', 'Units', 'inches', 'Position', [1 1 7.2 3.25]);
+fig2 = figure('Color', 'w', 'Units', 'inches', 'Position', [1 1 7.2 3.5]);
 tlo2 = tiledlayout(fig2, 2, 1, 'TileSpacing', 'none', 'Padding', 'compact');
 tl2 = tiledlayout(tlo2, 1, 3, 'TileSpacing', 'compact', 'Padding', 'compact');
 for ci = 1:3
@@ -220,7 +220,7 @@ lev = [5 10 15];
 shellCols = {[0.00 0.62 0.58], [0.96 0.62 0.06], [0.66 0.09 0.22]};
 shellAlpha = [0.22 0.28 0.34];
 
-fig4 = figure('Color', 'w', 'Units', 'inches', 'Position', [1 1 7.2 3.4]);
+fig4 = figure('Color', 'w', 'Units', 'inches', 'Position', [1 1 7.2 3.65]);
 tlo4 = tiledlayout(fig4, 2, 1, 'TileSpacing', 'none', 'Padding', 'compact');
 tl4 = tiledlayout(tlo4, 1, 3, 'TileSpacing', 'compact', 'Padding', 'compact');
 for ci = 1:3
@@ -343,7 +343,7 @@ function set3Daxes(ax, d, exag)
     xlim(ax, d.xlim); ylim(ax, d.ylim); zlim(ax, [0 100 * exag]);
     grid(ax, 'on'); box(ax, 'on');
     set(ax, 'FontName', 'Arial', 'FontSize', 7, 'TickDir', 'out', 'ZDir', 'normal');
-    set(ax, 'ZTick', (0:25:100) * exag, 'ZTickLabel', {'0', '25', '50', '75', '100'});
+    set(ax, 'ZTick', [0 50 100] * exag, 'ZTickLabel', {'0', '50', '100'});
     set(ax, 'DataAspectRatioMode', 'manual', 'DataAspectRatio', [1 1 1]);
 end
 
