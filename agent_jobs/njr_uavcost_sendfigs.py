@@ -4,11 +4,17 @@ Notion agent sandbox can download them."""
 import os, json, uuid, urllib.request, urllib.error
 
 ROOT = os.path.join(r"C:\Users\Heictor\.notion-job-runner\work", "uavcost")
-FILES = [os.path.join(ROOT, "fig_scen", f) for f in
-         ["Fig1_Scenarios_2D.png", "Fig2_Scenarios_3D.png",
-          "Fig3_SINR_Slice_30m.png", "Fig4_SINR_VolumeField.png"]] + \
-        [os.path.join(ROOT, "fig", f) for f in
-         ["Fig1_power_by_method.png", "Fig2_switches_vs_dft.png", "Fig3_altitude.png"]]
+NEED = ["Fig1_Scenarios_2D.png", "Fig2_Scenarios_3D.png",
+        "Fig3_SINR_Slice_30m.png", "Fig4_SINR_VolumeField.png",
+        "Fig1_power_by_method.png", "Fig2_switches_vs_dft.png", "Fig3_altitude.png"]
+found = {}
+for d, _, fs in os.walk(ROOT):
+    for f in fs:
+        if f in NEED:
+            p = os.path.join(d, f)
+            if f not in found or os.path.getmtime(p) > os.path.getmtime(found[f]):
+                found[f] = p
+FILES = [found[f] for f in NEED if f in found]
 
 def multipart(fields, filepath):
     boundary = uuid.uuid4().hex
