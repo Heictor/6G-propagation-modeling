@@ -133,6 +133,7 @@ for ci = 1:3
     d = D{ci}; ax = nexttile(tl2, ci); hold(ax, 'on');
     drawFloor(ax, d.bm);
     [F, Vv] = buildingSurface(d.ob, d.xo, d.yo, d.zo, d.sp);
+    Vv(:, 3) = Vv(:, 3) * exag;
     patch(ax, 'Faces', F, 'Vertices', Vv, 'FaceColor', [0.42 0.42 0.48], 'FaceAlpha', 0.88, ...
         'EdgeColor', [0.18 0.18 0.20], 'LineWidth', 0.05, 'HandleVisibility', 'off');
     title(ax, sprintf('(%s) %s', letters(ci), d.label), 'FontWeight', 'normal', 'FontSize', 9, ...
@@ -226,12 +227,13 @@ for ci = 1:3
     d = D{ci}; ax = nexttile(tl4, ci); hold(ax, 'on');
     drawFloor(ax, d.bm);
     [F, Vv] = buildingSurface(d.ob, d.xo, d.yo, d.zo, d.sp);
+    Vv(:, 3) = Vv(:, 3) * exag;
     patch(ax, 'Faces', F, 'Vertices', Vv, 'FaceColor', [0.45 0.45 0.50], 'FaceAlpha', 0.86, ...
         'EdgeColor', [0.18 0.18 0.20], 'LineWidth', 0.04, 'HandleVisibility', 'off');
     volp = d.vol; volp(~isfinite(volp)) = -100;
     hs = gobjects(1, 3);
     for q = 1:3
-        fv = isosurface(d.x, d.y, d.z, volp, lev(q));
+        fv = isosurface(d.x, d.y, d.z * exag, volp, lev(q));
         if isempty(fv.vertices)
             hs(q) = plot3(ax, NaN, NaN, NaN);
         else
@@ -338,11 +340,11 @@ end
 
 function set3Daxes(ax, d, exag)
     view(ax, -37.5, 32);
-    xlim(ax, d.xlim); ylim(ax, d.ylim); zlim(ax, [0 100]);
+    xlim(ax, d.xlim); ylim(ax, d.ylim); zlim(ax, [0 100 * exag]);
     grid(ax, 'on'); box(ax, 'on');
     set(ax, 'FontName', 'Arial', 'FontSize', 7, 'TickDir', 'out', 'ZDir', 'normal');
-    set(ax, 'DataAspectRatioMode', 'manual', 'DataAspectRatio', [1 1 exag]);
-    set(ax, 'DataAspectRatioMode', 'manual', 'DataAspectRatio', [1 1 exag]);
+    set(ax, 'ZTick', (0:25:100) * exag, 'ZTickLabel', {'0', '25', '50', '75', '100'});
+    set(ax, 'DataAspectRatioMode', 'manual', 'DataAspectRatio', [1 1 1]);
 end
 
 function [F, V] = buildingSurface(ob, xo, yo, zo, sp)
