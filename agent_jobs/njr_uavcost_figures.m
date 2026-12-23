@@ -45,7 +45,7 @@ tileDir = fullfile(work, 'uavcost', 'osm_cache');
 if ~isfolder(tileDir), mkdir(tileDir); end
 
 cities = {'Chicago', 'SaoPaulo', 'Tokyo'};
-labels = {'Chicago', char("S\u00e3o Paulo"), 'Tokyo'};
+labels = {'Chicago', 'São Paulo', 'Tokyo'};
 roiLat = {[41.8781 41.8845], [-23.569061 -23.560555], [35.68280 35.69460]};
 roiLon = {[-87.6354 -87.6279], [-46.657155 -46.647595], [139.72856 139.75384]};
 letters = 'abc';
@@ -124,8 +124,7 @@ fig2 = figure('Color', 'w', 'Units', 'inches', 'Position', [1 1 7.2 3.0]);
 tl2 = tiledlayout(fig2, 1, 3, 'TileSpacing', 'compact', 'Padding', 'compact');
 for ci = 1:3
     d = D{ci}; ax = nexttile(tl2, ci); hold(ax, 'on');
-    surface(ax, 'XData', d.bm.x, 'YData', d.bm.y, 'ZData', [0 0; 0 0], 'CData', d.bm.M, ...
-        'FaceColor', 'texturemap', 'EdgeColor', 'none', 'HandleVisibility', 'off');
+    drawFloor(ax, d.bm);
     [F, Vv] = buildingSurface(d.ob, d.xo, d.yo, d.zo, d.sp);
     patch(ax, 'Faces', F, 'Vertices', Vv, 'FaceColor', [0.42 0.42 0.48], 'FaceAlpha', 0.88, ...
         'EdgeColor', [0.18 0.18 0.20], 'LineWidth', 0.05, 'HandleVisibility', 'off');
@@ -208,8 +207,7 @@ fig4 = figure('Color', 'w', 'Units', 'inches', 'Position', [1 1 7.2 3.1]);
 tl4 = tiledlayout(fig4, 1, 3, 'TileSpacing', 'compact', 'Padding', 'compact');
 for ci = 1:3
     d = D{ci}; ax = nexttile(tl4, ci); hold(ax, 'on');
-    surface(ax, 'XData', d.bm.x, 'YData', d.bm.y, 'ZData', [0 0; 0 0], 'CData', d.bm.M, ...
-        'FaceColor', 'texturemap', 'EdgeColor', 'none', 'HandleVisibility', 'off');
+    drawFloor(ax, d.bm);
     [F, Vv] = buildingSurface(d.ob, d.xo, d.yo, d.zo, d.sp);
     patch(ax, 'Faces', F, 'Vertices', Vv, 'FaceColor', [0.45 0.45 0.50], 'FaceAlpha', 0.86, ...
         'EdgeColor', [0.18 0.18 0.20], 'LineWidth', 0.04, 'HandleVisibility', 'off');
@@ -295,6 +293,15 @@ function drawBase(ax, bm, xl, yl)
     set(ax, 'YDir', 'normal', 'XLim', xl, 'YLim', yl, 'DataAspectRatio', [1 1 1], ...
         'DataAspectRatioMode', 'manual', 'Layer', 'top', 'TickDir', 'out', 'Box', 'on', ...
         'FontName', 'Arial', 'FontSize', 7.5);
+end
+
+function drawFloor(ax, bm)
+    [ny, nx, ~] = size(bm.M);
+    xs = linspace(bm.x(1), bm.x(2), nx);
+    ys = linspace(bm.y(1), bm.y(2), ny);
+    [XX, YY] = meshgrid(xs, ys);
+    surface(ax, 'XData', XX, 'YData', YY, 'ZData', zeros(ny, nx), 'CData', bm.M, ...
+        'FaceColor', 'texturemap', 'EdgeColor', 'none', 'HandleVisibility', 'off');
 end
 
 function set3Daxes(ax, d)
