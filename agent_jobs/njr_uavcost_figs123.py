@@ -126,7 +126,7 @@ for ax, city in zip(axs, ["Chicago", "SaoPaulo", "Tokyo"]):
     ax.grid(axis="y", lw=0.3, alpha=0.5)
 axs[0].set_ylabel("Power-distance cost (10$^6$ mW km$^{-1}$)")
 fig.tight_layout()
-fig.savefig(os.path.join(FIG, "Fig1_power_by_method.png"), dpi=300)
+fig.savefig(os.path.join(FIG, "Fig1_power_by_method.png"), dpi=600)
 plt.close(fig)
 
 fig, ax = plt.subplots(figsize=(4.2, 3.2))
@@ -138,7 +138,7 @@ ax.set_ylabel("Beam switches per km")
 ax.legend(fontsize=7, frameon=False, markerscale=2)
 ax.grid(lw=0.3, alpha=0.5)
 fig.tight_layout()
-fig.savefig(os.path.join(FIG, "Fig2_switches_vs_dft.png"), dpi=300)
+fig.savefig(os.path.join(FIG, "Fig2_switches_vs_dft.png"), dpi=600)
 plt.close(fig)
 
 bands = np.arange(10, 101, 10)
@@ -157,7 +157,7 @@ for ax, col, ylab in [(axs[0], "codebook", "DFT codebook share"), (axs[1], "sw_p
     ax.set_ylabel(ylab)
     ax.grid(lw=0.3, alpha=0.5)
 fig.tight_layout()
-fig.savefig(os.path.join(FIG, "Fig3_altitude.png"), dpi=300)
+fig.savefig(os.path.join(FIG, "Fig3_altitude.png"), dpi=600)
 plt.close(fig)
 
 out.append("FILES " + ",".join(sorted(os.listdir(FIG))))
