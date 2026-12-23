@@ -84,7 +84,7 @@ for ci = 1:3
     end
     zo = ((1:size(ob, 3)) - 1) * sp(3) + sp(3) / 2;
 
-    [bM, bx, by, bmiss] = fetchCarto(latC, lonC, [min(xVec) max(xVec)], [min(yVec) max(yVec)], 19, tileDir);
+    [bM, bx, by, bmiss] = fetchCarto(latC, lonC, [min(xVec) max(xVec)], [min(yVec) max(yVec)], 18, tileDir);
     fprintf('  basemap %d x %d px, missing tiles %d\n', size(bM, 2), size(bM, 1), bmiss);
 
     origCenter = mean(interfTemplate, 1);
@@ -122,6 +122,7 @@ axf = nexttile(tlo1, 2); axis(axf, 'off');
 text(axf, 0.5, 0.5, attrib, 'HorizontalAlignment', 'center', 'VerticalAlignment', 'middle', ...
     'FontName', 'Arial', 'FontSize', 6.5, 'Interpreter', 'none', 'Color', [0.30 0.30 0.30]);
 exportgraphics(fig1, fullfile(figDir, 'Fig1_Scenarios_2D.png'), 'Resolution', 600);
+info = imfinfo(fullfile(figDir, 'Fig1_Scenarios_2D.png')); fprintf('verified Fig1_Scenarios_2D.png %dx%d px, %d bytes\n', info.Width, info.Height, info.FileSize);
 close(fig1);
 fprintf('saved Fig1_Scenarios_2D.png (%.1f s)\n', toc(t0));
 
@@ -146,6 +147,7 @@ axf = nexttile(tlo2, 2); axis(axf, 'off');
 text(axf, 0.5, 0.5, attrib, 'HorizontalAlignment', 'center', 'VerticalAlignment', 'middle', ...
     'FontName', 'Arial', 'FontSize', 6.5, 'Interpreter', 'none', 'Color', [0.30 0.30 0.30]);
 exportgraphics(fig2, fullfile(figDir, 'Fig2_Scenarios_3D.png'), 'Resolution', 600);
+info = imfinfo(fullfile(figDir, 'Fig2_Scenarios_3D.png')); fprintf('verified Fig2_Scenarios_3D.png %dx%d px, %d bytes\n', info.Width, info.Height, info.FileSize);
 close(fig2);
 fprintf('saved Fig2_Scenarios_3D.png (%.1f s)\n', toc(t0));
 
@@ -212,6 +214,7 @@ cb.Layout.Tile = 'east';
 cb.Label.String = 'SINR (dB)';
 cb.FontName = 'Arial'; cb.FontSize = 7.5;
 exportgraphics(fig3, fullfile(figDir, 'Fig3_SINR_Slice_30m.png'), 'Resolution', 600);
+info = imfinfo(fullfile(figDir, 'Fig3_SINR_Slice_30m.png')); fprintf('verified Fig3_SINR_Slice_30m.png %dx%d px, %d bytes\n', info.Width, info.Height, info.FileSize);
 close(fig3);
 fprintf('saved Fig3_SINR_Slice_30m.png (%.1f s)\n', toc(t0));
 
@@ -256,6 +259,7 @@ axf = nexttile(tlo4, 2); axis(axf, 'off');
 text(axf, 0.5, 0.5, attrib, 'HorizontalAlignment', 'center', 'VerticalAlignment', 'middle', ...
     'FontName', 'Arial', 'FontSize', 6.5, 'Interpreter', 'none', 'Color', [0.30 0.30 0.30]);
 exportgraphics(fig4, fullfile(figDir, 'Fig4_SINR_VolumeField.png'), 'Resolution', 600);
+info = imfinfo(fullfile(figDir, 'Fig4_SINR_VolumeField.png')); fprintf('verified Fig4_SINR_VolumeField.png %dx%d px, %d bytes\n', info.Width, info.Height, info.FileSize);
 close(fig4);
 fprintf('saved Fig4_SINR_VolumeField.png (%.1f s)\n', toc(t0));
 
