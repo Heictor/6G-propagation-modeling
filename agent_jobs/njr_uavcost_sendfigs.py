@@ -3,9 +3,12 @@
 Notion agent sandbox can download them."""
 import os, json, uuid, urllib.request, urllib.error
 
-SRC = os.path.join(r"C:\Users\Heictor\.notion-job-runner\work", "uavcost", "fig_scen")
-FILES = ["Fig1_Scenarios_2D.png", "Fig2_Scenarios_3D.png",
-         "Fig3_SINR_Slice_30m.png", "Fig4_SINR_VolumeField.png"]
+ROOT = os.path.join(r"C:\Users\Heictor\.notion-job-runner\work", "uavcost")
+FILES = [os.path.join(ROOT, "fig_scen", f) for f in
+         ["Fig1_Scenarios_2D.png", "Fig2_Scenarios_3D.png",
+          "Fig3_SINR_Slice_30m.png", "Fig4_SINR_VolumeField.png"]] + \
+        [os.path.join(ROOT, "fig", f) for f in
+         ["Fig1_power_by_method.png", "Fig2_switches_vs_dft.png", "Fig3_altitude.png"]]
 
 def multipart(fields, filepath):
     boundary = uuid.uuid4().hex
@@ -38,12 +41,17 @@ def send_tmpfiles(p):
     u = j["data"]["url"]
     return u.replace("tmpfiles.org/", "tmpfiles.org/dl/")
 
-for name in FILES:
-    p = os.path.join(SRC, name)
+for p in FILES:
+    name = os.path.basename(p)
     if not os.path.isfile(p):
         print("MISSING", name)
         continue
     print("FILE", name, os.path.getsize(p))
+    try:
+        from PIL import Image
+        print("SIZE", name, Image.open(p).size)
+    except Exception:
+        pass
     for fn in (send_litterbox, send_tmpfiles):
         try:
             url = fn(p)
