@@ -50,7 +50,7 @@ roiLat = {[41.8781 41.8845], [-23.569061 -23.560555], [35.68280 35.69460]};
 roiLon = {[-87.6354 -87.6279], [-46.657155 -46.647595], [139.72856 139.75384]};
 letters = 'abc';
 attrib = '© OpenStreetMap contributors (OSM Carto)';
-exag = 8;   % vertical exaggeration for the 3-D views
+exag = 3;   % vertical exaggeration for the 3-D views
 
 % Interfering base-station template (same deterministic geometry as engine)
 interfTemplate = [41.884085, -87.637310; 41.885208, -87.625557; ...
