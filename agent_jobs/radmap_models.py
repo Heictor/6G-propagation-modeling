@@ -107,19 +107,27 @@ if HAS_TORCH:
             self.wi = nn.Parameter(scale * torch.randn(cin, cout, kx, ky, kz))
 
         def forward(self, x):
-            # x: [B, C, D(y), H(x), W(z)] ; rfft on last dim; FFTs in float32
+            # x: [B, C, D(y), H(x), W(z)] ; spectral conv entirely in float32/complex64 (AMP disabled here)
             dt = x.dtype
-            x32 = x.float()
-            x_ft = torch.fft.rfftn(x32, dim=(-3, -2, -1), norm="ortho")
-            kx = min(self.kx, x_ft.shape[-3])
-            ky = min(self.ky, x_ft.shape[-2])
-            kz = min(self.kz, x_ft.shape[-1])
-            wr = self.wr[:, :, :kx, :ky, :kz]
-            wi = self.wi[:, :, :kx, :ky, :kz]
-            xf = x_ft[:, :, :kx, :ky, :kz]
-            out_ft = torch.zeros_like(x_ft)
-            out_ft[:, :, :kx, :ky, :kz] = torch.einsum("bixyz,ioxyz->boxyz", xf, wr) + 1j * torch.einsum("bixyz,ioxyz->boxyz", xf, wi)
-            return torch.fft.irfftn(out_ft, s=x.shape[-3:], dim=(-3, -2, -1), norm="ortho").to(dt)
+            try:
+                ac = torch.autocast(device_type=x.device.type, enabled=False)
+            except Exception:
+                from contextlib import nullcontext
+                ac = nullcontext()
+            with ac:
+                x32 = x.float()
+                x_ft = torch.fft.rfftn(x32, dim=(-3, -2, -1), norm="ortho")
+                kx = min(self.kx, x_ft.shape[-3])
+                ky = min(self.ky, x_ft.shape[-2])
+                kz = min(self.kz, x_ft.shape[-1])
+                wr = self.wr[:, :, :kx, :ky, :kz].float()
+                wi = self.wi[:, :, :kx, :ky, :kz].float()
+                xf = x_ft[:, :, :kx, :ky, :kz]
+                out_ft = torch.zeros_like(x_ft)
+                out_ft[:, :, :kx, :ky, :kz] = (torch.einsum("bixyz,ioxyz->boxyz", xf, wr)
+                                                + 1j * torch.einsum("bixyz,ioxyz->boxyz", xf, wi))
+                y = torch.fft.irfftn(out_ft, s=x.shape[-3:], dim=(-3, -2, -1), norm="ortho")
+            return y.to(dt)
 
     class FNOBlock(nn.Module):
         def __init__(self, width, modes):

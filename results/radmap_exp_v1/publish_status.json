@@ -1,0 +1,30 @@
+{
+ "published": "2026-12-24T18:07:04Z",
+ "files": [
+  [
+   "runs.csv",
+   11443,
+   "9212f01851052b0c1130d9bb19bfae1bcb0265c77a1f8d919a59107e578e72e3"
+  ],
+  [
+   "per_altitude.csv",
+   104942,
+   "6446ddbd2f5559258137985d20de665393e9048ce217f72f1d0f8fd1cec47bfb"
+  ],
+  [
+   "planning.csv",
+   194,
+   "fd15fbc05f371a28dfda276f875e992b059828c6443bee2dc2da9595de32835a"
+  ],
+  [
+   "aggregate.csv",
+   9579,
+   "858a4ef180ec1bfdad27a8a6370a0768f84971fa711ee61d5d80d8b4eb015123"
+  ],
+  [
+   "manifest.csv",
+   10595,
+   "0b4326c396841aa70d0ee373fad53b00d01af980ded3b3c076d42c9a15d39e58"
+  ]
+ ]
+}

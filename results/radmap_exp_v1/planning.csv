@@ -1,0 +1,1 @@
+model_row,protocol,city,N,seed,tau,n_pairs_total,n_pairs_used,n_excluded_no_true_route,no_route_count,fr,raw_feasible,gmin_mean,gmin_median,gmin_p5,rho_mean,rho_median,rho_p95,frac_rho_le_1p10
