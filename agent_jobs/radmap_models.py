@@ -124,8 +124,8 @@ if HAS_TORCH:
                 wi = self.wi[:, :, :kx, :ky, :kz].float()
                 xf = x_ft[:, :, :kx, :ky, :kz]
                 out_ft = torch.zeros_like(x_ft)
-                out_ft[:, :, :kx, :ky, :kz] = (torch.einsum("bixyz,ioxyz->boxyz", xf, wr)
-                                                + 1j * torch.einsum("bixyz,ioxyz->boxyz", xf, wi))
+                w = torch.complex(wr, wi).to(torch.complex64)
+                out_ft[:, :, :kx, :ky, :kz] = torch.einsum("bixyz,ioxyz->boxyz", xf.to(torch.complex64), w)
                 y = torch.fft.irfftn(out_ft, s=x.shape[-3:], dim=(-3, -2, -1), norm="ortho")
                 if torch.is_complex(y):
                     y = y.real
