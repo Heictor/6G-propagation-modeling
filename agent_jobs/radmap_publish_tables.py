@@ -40,7 +40,7 @@ def main():
     log.append("status rc=%d %s" % (rc, msg))
     # make sure we are on main and synced
     run(["git", "fetch", "origin"])
-    rc, msg = run(["git", "add", DST_REL])
+    rc, msg = run(["git", "add", "-f", DST_REL])
     log.append("add rc=%d %s" % (rc, msg))
     rc, msg = run(["git", "commit", "-m", "radmap EXP: frozen result tables (%d files)" % len(copied)])
     log.append("commit rc=%d %s" % (rc, msg))
