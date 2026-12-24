@@ -1,0 +1,157 @@
+%% main_radmap_v0.tex
+%% Learning 3D FR3 radio maps that transfer between cities
+%% Elsevier elsarticle draft, v0 (methods + literature; results pending compute)
+\documentclass[preprint,12pt]{elsarticle}
+
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+
+\journal{Engineering Applications of Artificial Intelligence}
+
+\begin{document}
+
+\begin{frontmatter}
+
+\title{Learning 3D FR3 Radio Maps that Transfer Between Cities}
+
+\author[unicamp]{Heictor A. O. Costa}
+\author[unicamp]{Fernando J. Von Zuben}
+\affiliation[unicamp]{organization={School of Electrical and Computer Engineering (FEEC), University of Campinas (UNICAMP)},
+  city={Campinas},
+  country={Brazil}}
+
+\begin{abstract}
+Volumetric radio maps at 14~GHz are needed to plan aerial corridors in the FR3 band, yet public radio-map benchmarks remain two-dimensional and sub-6~GHz, and no benchmark tests whether a learned surrogate transfers to a city it has never seen. This paper formulates cross-city volumetric FR3 radio-map learning: predict the three-dimensional SINR field of an urban scene from OpenStreetMap building geometry and gNB positions alone, at 10~m $\times$ 10~m $\times$ 2~m resolution, and evaluate on a held-out city. We assemble a three-city benchmark from 14~GHz ray-traced digital twins of Chicago, S\~ao Paulo and Tokyo, with 1k/2k/4k user-drop densities and 21 altitude layers, and we compare five learned architectures head-to-head: a 3D U-Net, an altitude-conditioned neural field, a physics-informed Fourier neural operator, a CNN-Transformer hybrid, and a transfer-learning physics-informed network, against inverse-distance weighting, ordinary kriging and a 2D-per-layer U-Net. Beyond voxel error we introduce a planning-aware protocol that scores routes planned on the predicted field against the true field. Results and the quantitative headline are populated once the frozen experiment campaign completes.
+\end{abstract}
+
+\begin{keyword}
+radio map \sep FR3 \sep 6G \sep volumetric SINR \sep neural field \sep neural operator \sep cross-city transfer
+\end{keyword}
+
+\end{frontmatter}
+
+\section{Introduction}
+
+Urban unmanned aerial vehicle (UAV) missions in the upper mid-band depend on knowledge of the three-dimensional SINR field along the corridor. Ray tracing produces such fields, but at a cost that rules out interactive planning. Learned surrogates are the natural alternative, and the recent literature has produced strong two-dimensional predictors of path loss and received power. Two gaps remain. First, the published benchmarks are two-dimensional and mostly sub-6~GHz, while FR3 deployments at 14~GHz in dense urban canyons are inherently volumetric: the same ground position changes from blocked to line-of-sight with altitude. Second, a surrogate that is trained on one city and deployed in another has not been characterised: cross-city transfer is assumed rather than measured.
+
+This paper addresses both gaps with a benchmark and a head-to-head model comparison. The benchmark is built from the deposited 14~GHz FR3 digital twins of Chicago, S\~ao Paulo and Tokyo, with 1k, 2k and 4k user-drop densities and 21 altitude layers, and it fixes a leave-one-city-out protocol with within-city spatial blocks as the training-side control. The model comparison spans five learned architectures drawn from the original proposal and from recent work in this journal: a 3D U-Net, an altitude-conditioned neural field, a physics-informed Fourier neural operator, a CNN-Transformer hybrid, and a transfer-learning physics-informed network. Three classical references complete the ladder: inverse-distance weighting, ordinary kriging, and a 2D-per-layer U-Net.
+
+The evaluation is deliberately not only voxel error. A surrogate that is deployed for planning must preserve the decisions that planning makes, so routes are planned on the predicted field and scored on the true field, measuring feasibility retention and the minimum-SINR gap.
+
+\section{Related work}
+
+\paragraph{Volumetric radio-map learning.}
+Two-dimensional radio-map prediction with convolutional encoders and with implicit neural representations has become standard. The three-dimensional case is less developed and the public benchmarks remain two-dimensional, which is the gap this paper targets.
+
+\paragraph{Neural operators and physics-informed surrogates.}
+Operator learning maps function spaces to function spaces and is a natural fit for a geometry field to SINR field map. Lu et al.\ \cite{lu2026pifno} propose a physics-informed Fourier neural network with self-adaptive loss weighting for transient wave propagation, combining spectral operator layers with a physics residual. Kobayashi et al.\ \cite{kobayashi2024deeponet} evaluate DeepONets for engineering surrogates and report zero-shot generalisation to unseen scenarios, which is the property a cross-city benchmark must test.
+
+\paragraph{Hybrid attention architectures for signal fields.}
+Lutakamale et al.\ \cite{lutakamale2024hybrid} combine a convolutional encoder, which captures local structure, with a transformer encoder, which captures global dependencies, for received-signal-strength fingerprinting in LoRaWAN. The same division of labour applies to a radio map: local building geometry is convolutional, while the relation between a voxel and a distant gNB is global.
+
+\paragraph{Transfer and generalisation.}
+Kapoor et al.\ \cite{kapoor2024transfer} couple a causal physics-informed network with transfer learning to improve generalisability across scenarios. Their protocol is the structural analogue of leave-one-city-out training: solve source scenarios, then adapt to a target scenario instead of training from scratch.
+
+\paragraph{Signal-strength prediction and interference management.}
+Peng et al.\ \cite{peng2025maritime} compare machine-learning methods for wireless signal-strength prediction and show that the ranking of methods is application-dependent, which motivates a controlled head-to-head comparison on a fixed benchmark. Banaeizadeh et al.\ \cite{banaeizadeh2026codebook} study codebook-based uplink interference management for millimetre-wave cellular-connected UAVs, which is the interference regime the B0 and hybrid B2 fields represent.
+
+\paragraph{Grid-aware routing context.}
+Costa and Von Zuben \cite{costa2026grid} formulate a bi-level truck--drone routing problem in which distribution-grid feasibility and shadow pricing constrain the logistics layer. The present work supplies the radio-layer surrogate that such grid- and radio-aware planning pipelines need, and shares the same urban digital-twin substrate.
+
+\section{Data and benchmark}
+
+\paragraph{Digital twins.}
+Three cities are used: Chicago, S\~ao Paulo and Tokyo. Each is a 14~GHz FR3 urban digital twin built from OpenStreetMap geometry with ray tracing up to three reflections and one diffraction, a $4\times4$ serving array, a $2\times2$ receiver array, and 40/43~dBm serving/interfering power. The routing volumes use the 2,000-UE realisation.
+
+\paragraph{Volumetric target.}
+The target is the interpolated SINR volume \texttt{volField} on a 10~m $\times$ 10~m $\times$ 2~m grid indexed $(y,x,z)$, with 50 altitude layers spanning 1.5~m to 100~m. The volume shape is $72\times63\times50$ for Chicago, $95\times98\times50$ for S\~ao Paulo and $132\times229\times50$ for Tokyo.
+
+\paragraph{Inputs.}
+The model input is the building height raster from OpenStreetMap, distance and angle maps to the serving and interfering gNBs, and an altitude channel. No SINR sample is used as input in the geometry-only setting; the sparse-sampling setting adds $N\in\{1k,2k,4k\}$ sampled voxels as conditioning.
+
+\paragraph{Protocols.}
+Two protocols are fixed. Within-city: spatial blocks of the city, so that no test voxel is adjacent to a training voxel. Leave-one-city-out: train on two cities and test on the third, with the same preprocessing and no target-city fine-tuning except for the transfer-learning model, which is given a fixed small adaptation budget.
+
+\paragraph{Planning-aware evaluation.}
+Start/goal pairs and masks from the routing cases are used to plan a route on the predicted field under the hard SINR threshold and the 1.10 length budget, then score the route on the true field: feasibility retention, minimum-SINR gap, and length ratio.
+
+\section{Models}
+
+\subsection{Classical baselines}
+Inverse-distance weighting (IDW) and ordinary kriging are computed from the sparse samples at each altitude layer. A 2D-per-layer U-Net is trained independently at each altitude layer and serves as the ablation that isolates the value of the third dimension.
+
+\subsection{Learned architectures}
+All five learned models receive the same input tensors, the same splits and the same optimisation budget.
+
+\paragraph{3D U-Net.}
+A volumetric encoder-decoder with $3\times3\times3$ kernels and skip connections predicts the SINR volume directly.
+
+\paragraph{Neural field.}
+A coordinate multilayer perceptron conditioned on altitude maps $(x,y,z)$ and the geometry features to SINR, giving a continuous altitude representation that is not tied to the 2~m layer discretisation.
+
+\paragraph{PI-FNO.}
+Following Lu et al.\ \cite{lu2026pifno}, spectral Fourier layers learn the operator from the geometry field to the SINR field, and a physics residual (line-of-sight consistency with the building raster) is added with self-adaptive loss weighting.
+
+\paragraph{CNN-Transformer hybrid.}
+Following Lutakamale et al.\ \cite{lutakamale2024hybrid}, a convolutional encoder extracts local features and a transformer encoder attends over the resulting tokens, so that a voxel can attend to distant gNB and building structure.
+
+\paragraph{Transfer-learning PINN.}
+Following Kapoor et al.\ \cite{kapoor2024transfer}, a physics-informed network is trained on the source cities and adapted to the target city with a small adaptation budget, which is the leave-one-city-out analogue of their transfer protocol.
+
+\subsection{Metrics}
+Per-voxel RMSE and MAE overall and per altitude; error at the 5, 8 and 10~dB threshold boundaries; outage-classification F1; and the planning-aware metrics of Section 3.
+
+\section{Experimental protocol}
+
+[PENDING] The campaign is executed on the workstation through the local compute runner; the frozen result tables, figures and the reproducibility manifest are recorded when the campaign completes.
+
+\section{Results}
+
+[PENDING] Results tables and figures are populated from the frozen campaign outputs. Figures planned: (i) error versus altitude per city and model; (ii) leave-one-city-out matrix; (iii) side-by-side volume slices (true, predicted, error); (iv) route feasibility retention; (v) head-to-head model ranking by city, altitude and sampling density.
+
+\section{Discussion}
+
+[PENDING]
+
+\section{Conclusion}
+
+This paper formulates cross-city volumetric FR3 radio-map learning and fixes a three-city benchmark with five learned architectures and three classical baselines, evaluated on voxel error, threshold behaviour and planning-aware route feasibility.
+
+\section*{CRediT authorship contribution statement}
+\textbf{Heictor A. O. Costa:} Conceptualization, Methodology, Software, Validation, Formal analysis, Investigation, Data curation, Visualization, Writing -- original draft. \textbf{Fernando J. Von Zuben:} Supervision, Project administration, Funding acquisition, Writing -- review \& editing.
+
+\section*{Declaration of competing interest}
+The authors declare no known competing financial interests or personal relationships that could have appeared to influence the work reported in this paper.
+
+\section*{Acknowledgements}
+This work was supported by Ericsson Telecomunica\c{c}\~oes Ltda., FAPESP (grants 2021/00199-8 and 2024/14328-2) and CNPq (grant 308793/2022-6).
+
+\begin{thebibliography}{9}
+
+\bibitem{lu2026pifno}
+J. Lu, L. Liu, H. Xu, C. Sun, Y. Xiang, F.-Z. Xuan, Physics-informed Fourier neural network with self-adaptive loss weight for modeling transient wave propagation, Engineering Applications of Artificial Intelligence (2026) 113994. https://doi.org/10.1016/j.engappai.2026.113994.
+
+\bibitem{kobayashi2024deeponet}
+K. Kobayashi, J. Daniell, S. B. Alam, Improved generalization with deep neural operators for engineering systems: Path towards digital twin, Engineering Applications of Artificial Intelligence (2024) 107844. https://doi.org/10.1016/j.engappai.2024.107844.
+
+\bibitem{lutakamale2024hybrid}
+A. S. Lutakamale, H. C. Myburgh, A. De Freitas, A hybrid convolutional neural network-transformer method for received signal strength indicator fingerprinting localization in Long Range Wide Area Network, Engineering Applications of Artificial Intelligence (2024) 108349. https://doi.org/10.1016/j.engappai.2024.108349.
+
+\bibitem{kapoor2024transfer}
+T. Kapoor, H. Wang, A. A. N\'u\~nez, R. P. B. J. Dollevoet, Transfer learning for improved generalizability in causal physics-informed neural networks for beam simulations, Engineering Applications of Artificial Intelligence (2024) 108085. https://doi.org/10.1016/j.engappai.2024.108085.
+
+\bibitem{peng2025maritime}
+L. Peng, K. Yang, J. Wu, C. Wen, T. Peng, X. Li, Machine learning methods comparison for maritime wireless signal strength prediction, Engineering Applications of Artificial Intelligence (2025) 111357. https://doi.org/10.1016/j.engappai.2025.111357.
+
+\bibitem{banaeizadeh2026codebook}
+F. Banaeizadeh, M. Barbeau, J. Garc\'ia-Alfaro, E. Kranakis, Codebook-based uplink interference management for millimeter-wave cellular-connected uncrewed autonomous vehicle networks, Engineering Applications of Artificial Intelligence (2026) 113907. https://doi.org/10.1016/j.engappai.2026.113907.
+
+\bibitem{costa2026grid}
+H. A. O. Costa, F. J. Von Zuben, Grid-Aware Bi-Level Optimization for Truck--Drone Routing: Integrating Grid Feasibility and Shadow Pricing, Algorithms 19 (8) (2026) 666. https://doi.org/10.3390/a19080666.
+
+\end{thebibliography}
+
+\end{document}
