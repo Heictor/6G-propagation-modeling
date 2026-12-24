@@ -48,7 +48,8 @@ def stitch_within(rows):
     for k in range(5):
         pred = np.load(pred_path(by_fold[k]["pred_key"])).astype(np.float32)
         strip = fold_strip_mask(ny, nx, k)
-        out[strip] = pred[strip]
+        strip3 = np.broadcast_to(strip[:, :, None], out.shape)
+        out[strip3] = pred[strip3]
     return out
 
 

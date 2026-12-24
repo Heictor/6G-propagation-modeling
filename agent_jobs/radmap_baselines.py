@@ -155,7 +155,8 @@ def run_fold(model_name, city, N, fold, samples, xVec, yVec, zVec, valid, rng_ba
         return "skip", None
     ny, nx, nz = valid.shape
     strip = fold_strip_mask(ny, nx, fold)
-    test_mask = valid & strip
+    strip3 = np.broadcast_to(strip[:, :, None], valid.shape)
+    test_mask = valid & strip3
     # sample -> nearest cell -> training strips
     ix = np.clip(np.rint((samples["x"] - xVec[0]) / (xVec[1] - xVec[0])).astype(int), 0, nx - 1)
     iy = np.clip(np.rint((samples["y"] - yVec[0]) / (yVec[1] - yVec[0])).astype(int), 0, ny - 1)
