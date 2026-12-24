@@ -37,8 +37,8 @@ def autocast_ctx(device):
     return nullcontext()
 
 
-def make_scaler(device):
-    en = (device == "cuda")
+def make_scaler(device, enabled=True):
+    en = bool(device == "cuda" and enabled)
     try:
         return torch.amp.GradScaler("cuda", enabled=en)
     except Exception:
@@ -163,7 +163,7 @@ def random_crop3d(pad_vols, masks_key, rng):
     return None
 
 
-def predict_volume_3d(model, pad_vol, device, stride=(32, 32, 16)):
+def predict_volume_3d(model, pad_vol, device, stride=(32, 32, 16), use_amp=True):
     Xp = pad_vol["Xp"]
     py, px, pz = pad_vol["Mp"].shape
     acc = np.zeros((py, px, pz), dtype=np.float32)
@@ -182,8 +182,11 @@ def predict_volume_3d(model, pad_vol, device, stride=(32, 32, 16)):
                     t = torch.from_numpy(crop[None]).to(device)
                     if device == "cuda":
                         t = t.contiguous(memory_format=torch.channels_last_3d)
-                    with autocast_ctx(device):
+                    ctx = autocast_ctx(device) if use_amp else nullcontext()
+                    with ctx:
                         p = model(t)
+                    if torch.is_complex(p):
+                        p = p.real
                     p = p.float().cpu().numpy()[0, 0] * 10.0
                     acc[y0:y0 + CROP3D[0], x0:x0 + CROP3D[1], z0:z0 + CROP3D[2]] += p
                     cnt[y0:y0 + CROP3D[0], x0:x0 + CROP3D[1], z0:z0 + CROP3D[2]] += 1.0
@@ -193,14 +196,14 @@ def predict_volume_3d(model, pad_vol, device, stride=(32, 32, 16)):
     return out[:ny, :nx, :nz]
 
 
-def val_rmse_3d(model, pad_vols, device):
+def val_rmse_3d(model, pad_vols, device, use_amp=True):
     se = 0.0
     n = 0
     for v in pad_vols:
         m = v.get("val_maskp")
         if m is None or not m.any():
             continue
-        pred = predict_volume_3d(model, v, device)
+        pred = predict_volume_3d(model, v, device, use_amp=use_amp)
         sel = m[:v["M"].shape[0], :v["M"].shape[1], :v["M"].shape[2]]
         p = pred[sel]
         t = v["Y"][sel]
@@ -226,7 +229,8 @@ def train_3d(model_name, src_vols, target_vol, device, seed, rng, log_fn=log):
         model = model.to(device)
     opt = torch.optim.AdamW(model.parameters(), lr=1e-3, weight_decay=1e-4)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=steps, eta_min=1e-5)
-    scaler = make_scaler(device)
+    use_amp = (device == "cuda" and model_name != "pifno")
+    scaler = make_scaler(device, enabled=use_amp)
     best = float("inf"); best_state = None; best_step = 0; bad = 0
     t0 = time.time()
     for step in range(1, steps + 1):
@@ -248,8 +252,11 @@ def train_3d(model_name, src_vols, target_vol, device, seed, rng, log_fn=log):
             xb = xb.contiguous(memory_format=torch.channels_last_3d)
         yb = torch.from_numpy(np.stack(yb_list)).to(device)
         mb = torch.from_numpy(np.stack(mb_list)).to(device)
-        with autocast_ctx(device):
+        ctx = autocast_ctx(device) if use_amp else nullcontext()
+        with ctx:
             out = model(xb)[:, 0]
+            if torch.is_complex(out):
+                out = out.real
             m = mb.float()
             l_data = (((out - yb) ** 2) * m).sum() / torch.clamp(m.sum(), min=1.0)
             loss = l_data
@@ -269,7 +276,7 @@ def train_3d(model_name, src_vols, target_vol, device, seed, rng, log_fn=log):
         scaler.update()
         sched.step()
         if step % eval_every == 0 or step == steps:
-            vr, nv = val_rmse_3d(model, pad_src, device)
+            vr, nv = val_rmse_3d(model, pad_src, device, use_amp=use_amp)
             if vr < best - 1e-4:
                 best = vr; best_step = step; bad = 0
                 best_state = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
@@ -282,7 +289,7 @@ def train_3d(model_name, src_vols, target_vol, device, seed, rng, log_fn=log):
                 break
     if best_state is not None:
         model.load_state_dict(best_state)
-    pred = predict_volume_3d(model, pad_tgt, device)
+    pred = predict_volume_3d(model, pad_tgt, device, use_amp=use_amp)
     return {"model": model, "pred_db": pred, "best_val_rmse_db": best, "best_step": best_step,
             "steps_run": step, "wall_s": time.time() - t0}
 
