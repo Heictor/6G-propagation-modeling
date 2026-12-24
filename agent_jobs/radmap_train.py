@@ -16,7 +16,7 @@ import torch.nn.functional as F
 from contextlib import nullcontext
 
 STEPS = {"unet3d": 8000, "pifno": 6000, "nf": 20000, "cnnt": 10000, "unet2d": 10000, "tlpinn": 10000}
-EVAL_EVERY = {"unet3d": 500, "pifno": 500, "nf": 1000, "cnnt": 1000, "unet2d": 1000, "tlpinn": 1000}
+EVAL_EVERY = {"unet3d": 1000, "pifno": 1000, "nf": 1000, "cnnt": 1000, "unet2d": 1000, "tlpinn": 1000}
 PATIENCE = 10
 CROP3D = (64, 64, 32)
 CROP2D = 128
@@ -180,6 +180,8 @@ def predict_volume_3d(model, pad_vol, device, stride=(32, 32, 16)):
                 for z0 in starts(pz, CROP3D[2], stride[2]):
                     crop = Xp[:, y0:y0 + CROP3D[0], x0:x0 + CROP3D[1], z0:z0 + CROP3D[2]]
                     t = torch.from_numpy(crop[None]).to(device)
+                    if device == "cuda":
+                        t = t.contiguous(memory_format=torch.channels_last_3d)
                     with autocast_ctx(device):
                         p = model(t)
                     p = p.float().cpu().numpy()[0, 0] * 10.0
@@ -217,7 +219,11 @@ def train_3d(model_name, src_vols, target_vol, device, seed, rng, log_fn=log):
         model = RM.UNet3D(26)
     else:
         model = RM.PIFNO(26, width=32, modes=(12, 12, 8), n_layers=4)
-    model = model.to(device)
+    if device == "cuda":
+        torch.backends.cudnn.benchmark = True
+        model = model.to(device, memory_format=torch.channels_last_3d)
+    else:
+        model = model.to(device)
     opt = torch.optim.AdamW(model.parameters(), lr=1e-3, weight_decay=1e-4)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=steps, eta_min=1e-5)
     scaler = make_scaler(device)
@@ -238,6 +244,8 @@ def train_3d(model_name, src_vols, target_vol, device, seed, rng, log_fn=log):
         if not xb_list:
             continue
         xb = torch.from_numpy(np.stack(xb_list)).to(device)
+        if device == "cuda":
+            xb = xb.contiguous(memory_format=torch.channels_last_3d)
         yb = torch.from_numpy(np.stack(yb_list)).to(device)
         mb = torch.from_numpy(np.stack(mb_list)).to(device)
         with autocast_ctx(device):
@@ -682,6 +690,7 @@ def main():
     done = 0
     attempts = 0
     consec_err = 0
+    outcomes = []
     for spec in specs:
         if attempts >= args.max_runs:
             break
@@ -695,6 +704,14 @@ def main():
             log("run %s -> %s" % (spec["run_id"], status))
             done += 1
             consec_err = 0
+            rows = res.get("rows", []) if isinstance(res, dict) else []
+            vr = rows[0].get("best_val_rmse_db") if rows else None
+            tr = rows[0].get("metrics", {}).get("rmse") if rows else None
+            wl = res.get("wall_s_total") if isinstance(res, dict) else None
+            outcomes.append("RESULT %s status=%s wall=%.0fs val_rmse=%s test_rmse=%s" % (
+                spec["run_id"], status, (wl or 0.0),
+                ("%.3f" % vr) if vr is not None else "NA",
+                ("%.3f" % tr) if tr is not None else "NA"))
         except Exception as e:
             import traceback
             traceback.print_exc()
@@ -702,6 +719,7 @@ def main():
             err_path = os.path.join(radmap_dir("runs", spec["run_id"]), "error.json")
             save_json({"run_id": spec["run_id"], "error": repr(e),
                        "traceback": traceback.format_exc()[-3000:]}, err_path)
+            outcomes.append("RESULT %s status=ERROR err=%s" % (spec["run_id"], repr(e)[:150]))
             consec_err += 1
             if consec_err >= 3:
                 log("3 consecutive run errors; stopping this job")
@@ -711,6 +729,8 @@ def main():
     log("completed_this_job %d; remaining_planned %d; elapsed_s %.1f" % (done, len(pend), time.time() - t0))
     if pend:
         log("next_pending: %s" % pend[0]["run_id"])
+    for line in outcomes[-20:]:
+        log(line)
     try:
         import shutil
         os.makedirs(out_dir(), exist_ok=True)
