@@ -57,7 +57,7 @@ cityCols = {[0.17 0.48 0.73], [0.84 0.38 0.42], [0.33 0.65 0.29]};
 
 %% ---------------- Figure 6: switch rate vs DFT codebook share ----------------
 x = R.codebook; y = R.sw_per_km; n = numel(x);
-fig6 = figure('Color', 'w', 'Units', 'inches', 'Position', [0 0 7.8 3.7]);
+fig6 = figure('Color', 'w', 'Units', 'inches', 'Position', [0 0 8.8 3.8]);
 ax6 = axes(fig6); hold(ax6, 'on');
 
 % Linear fit and 95% CI band
@@ -112,9 +112,11 @@ xlabel(ax6, 'DFT codebook share');
 ylabel(ax6, 'Beam switches per km');
 xlim(ax6, [-0.02 0.98]); ylim(ax6, [4 39]);
 ax6.XGrid = 'on'; ax6.YGrid = 'on'; ax6.GridAlpha = 0.15; ax6.Box = 'off';
-legend(ax6, [hCity(:)' hFit hCI hBin], ...
+lgd6 = legend(ax6, [hCity(:)' hFit hCI hBin], ...
     [cityLabels, {'Linear fit', '95% CI', 'Binned mean \pm SE'}], ...
-    'Location', 'eastoutside', 'Box', 'off');
+    'Box', 'off', 'FontSize', 8);
+set(ax6, 'Position', [0.08 0.16 0.61 0.78]);
+lgd6.Position = [0.71 0.20 0.27 0.60];
 save_figure_pair(fig6, fullfile(figDir, 'Fig6_switches_vs_dft'));
 
 %% ---------------- Figure 7: altitude regimes ----------------
