@@ -140,7 +140,7 @@ def load_mat(path):
         if cls == "logical":
             arr = np.asarray(arr).astype(bool)
         if isinstance(arr, np.ndarray):
-            if arr.dtype.kind in "uif" and arr.ndim >= 2:
+            if arr.dtype.kind in "buif" and arr.ndim >= 2:
                 arr = np.transpose(arr)
             elif arr.ndim == 1 and cls in ("double", "single", "int8", "uint8", "int16", "uint16",
                                            "int32", "uint32", "int64", "uint64"):
