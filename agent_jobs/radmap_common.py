@@ -22,7 +22,7 @@ PTX_DBM = 40.0
 PTX_INTF_DBM = 43.0
 NOC_DBM_HZ = -145.0
 NRB = 52
-SCS_KHZ = 30.0   # pre6GCarrierConfig default for FR3; verified by MATLAB check job and recorded in manifest
+SCS_KHZ = 15.0   # verified: pre6GCarrierConfig(NSizeGrid=52).SubcarrierSpacing = 15 kHz (MATLAB check job); N0 = -75.2872 dBm
 N0_DBM = NOC_DBM_HZ + 10.0 * math.log10(NRB * 12.0 * SCS_KHZ * 1e3)
 GNB_HEIGHT = 30.0
 M_PER_DEG = 111320.0   # matches deposited xVec/yVec and prepareSWASTARCityCache.m
