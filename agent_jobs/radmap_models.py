@@ -127,6 +127,8 @@ if HAS_TORCH:
                 out_ft[:, :, :kx, :ky, :kz] = (torch.einsum("bixyz,ioxyz->boxyz", xf, wr)
                                                 + 1j * torch.einsum("bixyz,ioxyz->boxyz", xf, wi))
                 y = torch.fft.irfftn(out_ft, s=x.shape[-3:], dim=(-3, -2, -1), norm="ortho")
+                if torch.is_complex(y):
+                    y = y.real
             return y.to(dt)
 
     class FNOBlock(nn.Module):
@@ -136,7 +138,10 @@ if HAS_TORCH:
             self.point = nn.Conv3d(width, width, 1)
 
         def forward(self, x):
-            return F.gelu(self.spec(x) + self.point(x))
+            s = self.spec(x)
+            if torch.is_complex(s):
+                s = s.real
+            return F.gelu(s + self.point(x))
 
     class PIFNO(nn.Module):
         def __init__(self, cin=26, width=32, modes=(12, 12, 8), n_layers=4):
