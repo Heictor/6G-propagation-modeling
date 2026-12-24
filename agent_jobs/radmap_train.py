@@ -579,8 +579,9 @@ def prepare_run(spec, seed):
     ny, nx, nz = tgt["M"].shape
     if protocol == "within":
         strip = fold_strip_mask(ny, nx, fold)
-        train_mask = tgt["M"] & (~strip)
-        test_mask = tgt["M"] & strip
+        strip3 = np.broadcast_to(strip[:, :, None], tgt["M"].shape)
+        train_mask = tgt["M"] & (~strip3)
+        test_mask = tgt["M"] & strip3
         val_mask = make_val_mask(train_mask, seed=1000 + fold)
         train_mask = train_mask & (~val_mask)
         tgt["train_mask"] = train_mask; tgt["val_mask"] = val_mask; tgt["test_mask"] = test_mask

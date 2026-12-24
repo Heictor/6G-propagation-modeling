@@ -102,19 +102,23 @@ if HAS_TORCH:
             self.cin, self.cout = cin, cout
             self.kx, self.ky, self.kz = kx, ky, kz
             scale = 1.0 / (cin * cout)
-            self.w = nn.Parameter(scale * torch.randn(cin, cout, kx, ky, kz, dtype=torch.cfloat))
+            # real-valued parameters (AMP GradScaler does not support complex grads)
+            self.wr = nn.Parameter(scale * torch.randn(cin, cout, kx, ky, kz))
+            self.wi = nn.Parameter(scale * torch.randn(cin, cout, kx, ky, kz))
 
         def forward(self, x):
-            # x: [B, C, D(y), H(x), W(z)] ; rfft on last dim; FFTs in float32 for complex weights
+            # x: [B, C, D(y), H(x), W(z)] ; rfft on last dim; FFTs in float32
             dt = x.dtype
             x32 = x.float()
             x_ft = torch.fft.rfftn(x32, dim=(-3, -2, -1), norm="ortho")
             kx = min(self.kx, x_ft.shape[-3])
             ky = min(self.ky, x_ft.shape[-2])
             kz = min(self.kz, x_ft.shape[-1])
-            w = self.w[:, :, :kx, :ky, :kz]
+            wr = self.wr[:, :, :kx, :ky, :kz]
+            wi = self.wi[:, :, :kx, :ky, :kz]
+            xf = x_ft[:, :, :kx, :ky, :kz]
             out_ft = torch.zeros_like(x_ft)
-            out_ft[:, :, :kx, :ky, :kz] = torch.einsum("bixyz,ioxyz->boxyz", x_ft[:, :, :kx, :ky, :kz], w)
+            out_ft[:, :, :kx, :ky, :kz] = torch.einsum("bixyz,ioxyz->boxyz", xf, wr) + 1j * torch.einsum("bixyz,ioxyz->boxyz", xf, wi)
             return torch.fft.irfftn(out_ft, s=x.shape[-3:], dim=(-3, -2, -1), norm="ortho").to(dt)
 
     class FNOBlock(nn.Module):
