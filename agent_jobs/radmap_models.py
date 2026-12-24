@@ -105,15 +105,17 @@ if HAS_TORCH:
             self.w = nn.Parameter(scale * torch.randn(cin, cout, kx, ky, kz, dtype=torch.cfloat))
 
         def forward(self, x):
-            # x: [B, C, D(y), H(x), W(z)] ; rfft on last dim
-            x_ft = torch.fft.rfftn(x, dim=(-3, -2, -1), norm="ortho")
+            # x: [B, C, D(y), H(x), W(z)] ; rfft on last dim; FFTs in float32 for complex weights
+            dt = x.dtype
+            x32 = x.float()
+            x_ft = torch.fft.rfftn(x32, dim=(-3, -2, -1), norm="ortho")
             kx = min(self.kx, x_ft.shape[-3])
             ky = min(self.ky, x_ft.shape[-2])
             kz = min(self.kz, x_ft.shape[-1])
             w = self.w[:, :, :kx, :ky, :kz]
             out_ft = torch.zeros_like(x_ft)
             out_ft[:, :, :kx, :ky, :kz] = torch.einsum("bixyz,ioxyz->boxyz", x_ft[:, :, :kx, :ky, :kz], w)
-            return torch.fft.irfftn(out_ft, s=x.shape[-3:], dim=(-3, -2, -1), norm="ortho")
+            return torch.fft.irfftn(out_ft, s=x.shape[-3:], dim=(-3, -2, -1), norm="ortho").to(dt)
 
     class FNOBlock(nn.Module):
         def __init__(self, width, modes):

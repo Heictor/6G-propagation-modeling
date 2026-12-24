@@ -16,7 +16,7 @@ import torch.nn.functional as F
 from contextlib import nullcontext
 
 STEPS = {"unet3d": 8000, "pifno": 6000, "nf": 20000, "cnnt": 10000, "unet2d": 10000, "tlpinn": 10000}
-EVAL_EVERY = {"unet3d": 500, "pifno": 500, "nf": 1000, "cnnt": 1000, "unet2d": 1000, "tlpinn": 1000}
+EVAL_EVERY = {"unet3d": 1000, "pifno": 1000, "nf": 1000, "cnnt": 1000, "unet2d": 1000, "tlpinn": 1000}
 PATIENCE = 10
 CROP3D = (64, 64, 32)
 CROP2D = 128
@@ -180,6 +180,8 @@ def predict_volume_3d(model, pad_vol, device, stride=(32, 32, 16)):
                 for z0 in starts(pz, CROP3D[2], stride[2]):
                     crop = Xp[:, y0:y0 + CROP3D[0], x0:x0 + CROP3D[1], z0:z0 + CROP3D[2]]
                     t = torch.from_numpy(crop[None]).to(device)
+                    if device == "cuda":
+                        t = t.contiguous(memory_format=torch.channels_last_3d)
                     with autocast_ctx(device):
                         p = model(t)
                     p = p.float().cpu().numpy()[0, 0] * 10.0
@@ -217,7 +219,11 @@ def train_3d(model_name, src_vols, target_vol, device, seed, rng, log_fn=log):
         model = RM.UNet3D(26)
     else:
         model = RM.PIFNO(26, width=32, modes=(12, 12, 8), n_layers=4)
-    model = model.to(device)
+    if device == "cuda":
+        torch.backends.cudnn.benchmark = True
+        model = model.to(device, memory_format=torch.channels_last_3d)
+    else:
+        model = model.to(device)
     opt = torch.optim.AdamW(model.parameters(), lr=1e-3, weight_decay=1e-4)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=steps, eta_min=1e-5)
     scaler = make_scaler(device)
@@ -238,6 +244,8 @@ def train_3d(model_name, src_vols, target_vol, device, seed, rng, log_fn=log):
         if not xb_list:
             continue
         xb = torch.from_numpy(np.stack(xb_list)).to(device)
+        if device == "cuda":
+            xb = xb.contiguous(memory_format=torch.channels_last_3d)
         yb = torch.from_numpy(np.stack(yb_list)).to(device)
         mb = torch.from_numpy(np.stack(mb_list)).to(device)
         with autocast_ctx(device):
