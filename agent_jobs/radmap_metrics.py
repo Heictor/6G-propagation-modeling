@@ -220,8 +220,15 @@ def load_kbs_case(path):
             jp = os.path.join(radmap_dir(), "kbs_pairs.json")
             if os.path.isfile(jp):
                 J = json.load(open(jp, "r", encoding="utf-8"))
-                if case_name in J and J[case_name]:
-                    pairs = np.asarray(J[case_name], dtype=np.int64)
+                cand = case_name
+                if cand not in J:
+                    for alt in (case_name.replace("_08dB", "_05dB"), case_name.replace("_10dB", "_05dB"),
+                                case_name.replace("_8dB", "_05dB"), case_name.replace("_10dB", "_5dB")):
+                        if alt in J:
+                            cand = alt
+                            break
+                if cand in J and J[cand]:
+                    pairs = np.asarray(J[cand], dtype=np.int64)
         except Exception:
             pass
     return {"obs": obs, "sinr": sinr, "spacing": spacing, "pairs": pairs,
