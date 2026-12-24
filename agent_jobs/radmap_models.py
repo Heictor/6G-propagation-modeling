@@ -282,7 +282,8 @@ def build_features(X, H, xVec, yVec, zVec, valid_mask, kind="nf"):
             f = (2.0 ** l) * math.pi
             feats.append(np.sin(zz * f))
             feats.append(np.cos(zz * f))
-        stats = _neighbour_stats(H).reshape(4, -1)[:, vidx].T.astype(np.float32)
+        sidx = iy * nx + ix
+        stats = _neighbour_stats(H).reshape(4, -1)[:, sidx].T.astype(np.float32)
         feats.append(stats)
     else:
         xyz = np.stack([xv / 1000.0, yv / 1000.0, zv / 100.0], axis=1)
