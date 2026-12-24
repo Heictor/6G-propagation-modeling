@@ -682,6 +682,7 @@ def main():
     done = 0
     attempts = 0
     consec_err = 0
+    outcomes = []
     for spec in specs:
         if attempts >= args.max_runs:
             break
@@ -695,6 +696,14 @@ def main():
             log("run %s -> %s" % (spec["run_id"], status))
             done += 1
             consec_err = 0
+            rows = res.get("rows", []) if isinstance(res, dict) else []
+            vr = rows[0].get("best_val_rmse_db") if rows else None
+            tr = rows[0].get("metrics", {}).get("rmse") if rows else None
+            wl = res.get("wall_s_total") if isinstance(res, dict) else None
+            outcomes.append("RESULT %s status=%s wall=%.0fs val_rmse=%s test_rmse=%s" % (
+                spec["run_id"], status, (wl or 0.0),
+                ("%.3f" % vr) if vr is not None else "NA",
+                ("%.3f" % tr) if tr is not None else "NA"))
         except Exception as e:
             import traceback
             traceback.print_exc()
@@ -702,6 +711,7 @@ def main():
             err_path = os.path.join(radmap_dir("runs", spec["run_id"]), "error.json")
             save_json({"run_id": spec["run_id"], "error": repr(e),
                        "traceback": traceback.format_exc()[-3000:]}, err_path)
+            outcomes.append("RESULT %s status=ERROR err=%s" % (spec["run_id"], repr(e)[:150]))
             consec_err += 1
             if consec_err >= 3:
                 log("3 consecutive run errors; stopping this job")
@@ -711,6 +721,8 @@ def main():
     log("completed_this_job %d; remaining_planned %d; elapsed_s %.1f" % (done, len(pend), time.time() - t0))
     if pend:
         log("next_pending: %s" % pend[0]["run_id"])
+    for line in outcomes[-20:]:
+        log(line)
     try:
         import shutil
         os.makedirs(out_dir(), exist_ok=True)
