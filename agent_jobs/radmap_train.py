@@ -680,17 +680,21 @@ def main():
         specs = pending_runs(only)
     log("pending runs: %d (only=%s)" % (len(specs), only))
     done = 0
+    attempts = 0
+    consec_err = 0
     for spec in specs:
-        if done >= args.max_runs:
+        if attempts >= args.max_runs:
             break
         rem = args.budget_s - (time.time() - t0)
         if rem < 180:
             log("budget exhausted (%.0f s left); stopping before %s" % (rem, spec["run_id"]))
             break
+        attempts += 1
         try:
             status, res = run_one(spec)
             log("run %s -> %s" % (spec["run_id"], status))
             done += 1
+            consec_err = 0
         except Exception as e:
             import traceback
             traceback.print_exc()
@@ -698,6 +702,10 @@ def main():
             err_path = os.path.join(radmap_dir("runs", spec["run_id"]), "error.json")
             save_json({"run_id": spec["run_id"], "error": repr(e),
                        "traceback": traceback.format_exc()[-3000:]}, err_path)
+            consec_err += 1
+            if consec_err >= 3:
+                log("3 consecutive run errors; stopping this job")
+                break
     pend = pending_runs(only)
     log("\n=== SUMMARY train ===")
     log("completed_this_job %d; remaining_planned %d; elapsed_s %.1f" % (done, len(pend), time.time() - t0))
