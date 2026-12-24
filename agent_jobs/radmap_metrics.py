@@ -1,7 +1,7 @@
 """Metrics (voxel + boundary + planning-aware) for the radmap study (TH-1 section 5)."""
 import os, json, math, heapq, time
 import numpy as np
-from radmap_common import THRESHOLDS, load_mat, struct_to_dict, kbs_case_paths
+from radmap_common import THRESHOLDS, load_mat, struct_to_dict, kbs_case_paths, radmap_dir
 
 # ---------------------------------------------------------------- voxel metrics
 def compute_metrics(pred, true, mask):
@@ -213,6 +213,17 @@ def load_kbs_case(path):
             pairs_raw = v
             break
     pairs = extract_pairs(pairs_raw)
+    if pairs is None:
+        # fallback: OD pairs extracted from deposited benchmark routes (radmap_kbs_pairs.py)
+        try:
+            case_name = os.path.splitext(os.path.basename(path))[0]
+            jp = os.path.join(radmap_dir(), "kbs_pairs.json")
+            if os.path.isfile(jp):
+                J = json.load(open(jp, "r", encoding="utf-8"))
+                if case_name in J and J[case_name]:
+                    pairs = np.asarray(J[case_name], dtype=np.int64)
+        except Exception:
+            pass
     return {"obs": obs, "sinr": sinr, "spacing": spacing, "pairs": pairs,
             "keys": list(d.keys()), "path": path}
 
