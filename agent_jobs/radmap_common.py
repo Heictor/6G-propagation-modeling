@@ -104,25 +104,65 @@ def sha256_file(p, max_bytes=None):
 
 
 def load_mat(path):
+    """Load a MATLAB .mat file (v7/v6 via scipy; v7.3 HDF5 via h5py with axis reversal)."""
     try:
         import scipy.io as sio
-        return sio.loadmat(path, squeeze_me=True, struct_as_record=False)
+        S = sio.loadmat(path, squeeze_me=True, struct_as_record=False)
+        keys = [k for k in S if not str(k).startswith("__")]
+        if keys:
+            return S
     except Exception:
-        import h5py
-        out = {}
-        with h5py.File(path, "r") as f:
-            for k in f.keys():
+        pass
+    import h5py
+
+    def conv(obj):
+        if isinstance(obj, h5py.Group):
+            d = {}
+            for k in obj.keys():
                 if k.startswith("#"):
                     continue
                 try:
-                    out[k] = f[k][()]
+                    d[k] = conv(obj[k])
                 except Exception:
                     pass
-        return out
+            return d
+        arr = obj[()]
+        cls = obj.attrs.get("MATLAB_class", b"")
+        cls = cls.decode() if isinstance(cls, bytes) else str(cls)
+        if cls == "char":
+            try:
+                a = np.asarray(arr)
+                if a.dtype.kind in "ui":
+                    return "".join(chr(int(c)) for c in a.ravel() if int(c) > 0)
+                return str(arr)
+            except Exception:
+                return arr
+        if cls == "logical":
+            arr = np.asarray(arr).astype(bool)
+        if isinstance(arr, np.ndarray):
+            if arr.dtype.kind in "uif" and arr.ndim >= 2:
+                arr = np.transpose(arr)
+            elif arr.ndim == 1 and cls in ("double", "single", "int8", "uint8", "int16", "uint16",
+                                           "int32", "uint32", "int64", "uint64"):
+                arr = arr.reshape(-1)
+        return arr
+
+    out = {}
+    with h5py.File(path, "r") as f:
+        for k in f.keys():
+            if k.startswith("#"):
+                continue
+            try:
+                out[k] = conv(f[k])
+            except Exception:
+                pass
+    return out
 
 
 def struct_to_dict(s):
-    """Convert scipy loadmat struct_as_record=False struct to nested dict."""
+    """Convert scipy loadmat struct_as_record=False struct or nested dict to plain dict."""
+    if isinstance(s, dict):
+        return {k: struct_to_dict(v) for k, v in s.items()}
     if hasattr(s, "_fieldnames"):
         return {f: struct_to_dict(getattr(s, f)) for f in s._fieldnames}
     if isinstance(s, np.ndarray) and s.dtype == object and s.size == 1:

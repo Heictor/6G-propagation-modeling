@@ -19,6 +19,7 @@ OVERPASS_MIRRORS = [
     "https://overpass.kumi.systems/api/interpreter",
     "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
     "https://overpass.private.coffee/api/interpreter",
+    "https://overpass.openstreetmap.fr/api/interpreter",
 ]
 
 
@@ -104,15 +105,20 @@ def locate_or_fetch_osm():
                 osm_map.setdefault(city, (p, "workstation:%s" % p, os.path.getmtime(p)))
     # 3. Overpass fetch for missing cities
     for city in CITY_ORDER:
+        if prov.get(city, {}).get("path") and os.path.isfile(prov[city]["path"]):
+            _log("OSM cached for", city, prov[city].get("source"))
+            continue
         if city in osm_map and os.path.isfile(osm_map[city][0]):
             p, src, mt = osm_map[city]
             prov[city] = {"path": p, "source": src, "extract_date": datetime.datetime.utcfromtimestamp(mt).strftime("%Y-%m-%d"),
                           "format": "osm_xml"}
             continue
-        _log("fetching OSM for", city, "from Overpass")
+        _log("fetching OSM for", city, "from Overpass (tiled)")
         try:
             res = fetch_overpass(city, osm_dir)
             prov[city] = res
+            with open(prov_path, "w", encoding="utf-8") as f:
+                json.dump(prov, f, indent=1)
         except Exception as e:
             _log("Overpass failed for", city, repr(e)[:300])
     with open(prov_path, "w", encoding="utf-8") as f:
@@ -120,36 +126,102 @@ def locate_or_fetch_osm():
     return prov
 
 
-def fetch_overpass(city, osm_dir):
-    c = CITIES[city]
-    pad_lat = 0.05 * (c["lat"][1] - c["lat"][0])
-    pad_lon = 0.05 * (c["lon"][1] - c["lon"][0])
-    bbox = (c["lat"][0] - pad_lat, c["lon"][0] - pad_lon,
-            c["lat"][1] + pad_lat, c["lon"][1] + pad_lon)  # s,w,n,e
-    q = '[out:json][timeout:180];(way["building"](%.7f,%.7f,%.7f,%.7f);relation["building"](%.7f,%.7f,%.7f,%.7f););out tags geom;' % (
-        bbox[0], bbox[1], bbox[2], bbox[3], bbox[0], bbox[1], bbox[2], bbox[3])
+def _overpass_query(q, timeout=360):
     data = urllib.parse.urlencode({"data": q}).encode()
-    last_err = None
-    for url in OVERPASS_MIRRORS:
+    last = None
+    for round_i in range(2):
+        for url in OVERPASS_MIRRORS:
+            try:
+                req = urllib.request.Request(url, data=data, headers={"User-Agent": "radmap-exp/1.0"})
+                with urllib.request.urlopen(req, timeout=timeout) as r:
+                    body = r.read().decode("utf-8", "replace")
+                j = json.loads(body)
+                if "elements" in j:
+                    return j, url
+                last = RuntimeError("no elements in response")
+            except Exception as e:
+                last = e
+                _log("  mirror failed", url, repr(e)[:120])
+                time.sleep(2)
+        time.sleep(8)
+    raise RuntimeError("all overpass mirrors failed: %r" % (last,))
+
+
+def _fetch_tile(city, tb, cache, depth=0):
+    if os.path.isfile(cache):
         try:
-            req = urllib.request.Request(url, data=data, headers={"User-Agent": "radmap-exp/1.0"})
-            with urllib.request.urlopen(req, timeout=240) as r:
-                body = r.read().decode("utf-8", "replace")
-            j = json.loads(body)
-            if "elements" not in j:
-                raise RuntimeError("no elements in response")
-            p = os.path.join(osm_dir, "%s_overpass.json" % city)
-            with open(p, "w", encoding="utf-8") as f:
-                json.dump({"query": q, "bbox": bbox, "mirror": url,
-                           "extract_date": datetime.date.today().isoformat(),
-                           "elements": j["elements"]}, f)
-            _log("overpass ok", city, "elements", len(j["elements"]), "mirror", url, "bytes", len(body))
-            return {"path": p, "source": "overpass:%s" % url, "query": q, "bbox": list(bbox),
-                    "extract_date": datetime.date.today().isoformat(), "format": "overpass_json"}
-        except Exception as e:
-            last_err = e
-            _log("overpass mirror failed", url, repr(e)[:200])
-    raise RuntimeError("all overpass mirrors failed: %r" % (last_err,))
+            return json.load(open(cache, encoding="utf-8")).get("elements", [])
+        except Exception:
+            pass
+    q = ('[out:json][timeout:600];(way["building"](%.7f,%.7f,%.7f,%.7f);'
+         'relation["building"](%.7f,%.7f,%.7f,%.7f););out tags geom;' % (
+             tb[0], tb[1], tb[2], tb[3], tb[0], tb[1], tb[2], tb[3]))
+    try:
+        j, url = _overpass_query(q)
+        els = j.get("elements", [])
+        with open(cache, "w", encoding="utf-8") as f:
+            json.dump({"elements": els, "mirror": url, "bbox": list(tb),
+                       "extract_date": datetime.date.today().isoformat()}, f)
+        _log("  tile ok", city, ["%.5f" % x for x in tb], "elements", len(els), url)
+        return els
+    except Exception as e:
+        if depth < 2:
+            _log("  tile failed, splitting", city, ["%.5f" % x for x in tb], repr(e)[:120])
+            lat0, lon0, lat1, lon1 = tb
+            latm = 0.5 * (lat0 + lat1)
+            lonm = 0.5 * (lon0 + lon1)
+            out = []
+            for k, sub in enumerate([(lat0, lon0, latm, lonm), (lat0, lonm, latm, lon1),
+                                     (latm, lon0, lat1, lonm), (latm, lonm, lat1, lon1)]):
+                cc = cache.replace(".json", "_%d.json" % k)
+                out += _fetch_tile(city, sub, cc, depth + 1)
+            with open(cache, "w", encoding="utf-8") as f:
+                json.dump({"elements": out, "bbox": list(tb), "split": True,
+                           "extract_date": datetime.date.today().isoformat()}, f)
+            return out
+        raise
+
+
+def fetch_overpass(city, osm_dir, max_span_lat=0.0060, max_span_lon=0.0070):
+    c = CITIES[city]
+    lat_min, lat_max = c["lat"]
+    lon_min, lon_max = c["lon"]
+    pad_lat = 0.05 * (lat_max - lat_min)
+    pad_lon = 0.05 * (lon_max - lon_min)
+    s, n = lat_min - pad_lat, lat_max + pad_lat
+    w, e = lon_min - pad_lon, lon_max + pad_lon
+    ny = max(1, int(math.ceil((n - s) / max_span_lat)))
+    nx = max(1, int(math.ceil((e - w) / max_span_lon)))
+    tile_dir = os.path.join(osm_dir, "tiles")
+    os.makedirs(tile_dir, exist_ok=True)
+    all_el = {}
+    meta = []
+    for iy in range(ny):
+        for ix in range(nx):
+            y0 = s + (n - s) * iy / ny
+            y1 = s + (n - s) * (iy + 1) / ny
+            x0 = w + (e - w) * ix / nx
+            x1 = w + (e - w) * (ix + 1) / nx
+            ov_lat = 0.0005 * (y1 - y0)
+            ov_lon = 0.0005 * (x1 - x0)
+            tb = (max(s, y0 - ov_lat), max(w, x0 - ov_lon), min(n, y1 + ov_lat), min(e, x1 + ov_lon))
+            cache = os.path.join(tile_dir, "%s_tile_%d_%d.json" % (city, iy, ix))
+            els = _fetch_tile(city, tb, cache, 0)
+            meta.append([iy, ix, len(els)])
+            for el in els:
+                key = (el.get("type"), el.get("id"))
+                if key not in all_el:
+                    all_el[key] = el
+    elements = list(all_el.values())
+    p = os.path.join(osm_dir, "%s_overpass.json" % city)
+    with open(p, "w", encoding="utf-8") as f:
+        json.dump({"query": "tiled Overpass building query (see tiles/)", "bbox": [s, w, n, e],
+                   "tiles": meta, "extract_date": datetime.date.today().isoformat(),
+                   "elements": elements}, f)
+    _log("overpass tiled ok", city, "tiles", len(meta), "unique elements", len(elements))
+    return {"path": p, "source": "overpass:tiled", "bbox": [s, w, n, e],
+            "extract_date": datetime.date.today().isoformat(), "format": "overpass_json",
+            "n_tiles": len(meta)}
 
 
 def _parse_height(tags):
