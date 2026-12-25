@@ -119,7 +119,9 @@ def main():
                         planner_cache[pkey] = (planner, ref_routes, ref_path)
                     else:
                         planner = GridPlanner(true, vmask, tau)
-                        ref_routes = {int(k): v for k, v in ref_routes.items()}
+                        # keep only well-formed cached reference routes (must carry 'L')
+                        ref_routes = {int(k): v for k, v in ref_routes.items()
+                                      if isinstance(v, dict) and "L" in v}
                         planner_cache[pkey] = (planner, ref_routes, ref_path)
                 planner, ref_routes, ref_path = planner_cache[pkey]
                 t1 = time.time()
