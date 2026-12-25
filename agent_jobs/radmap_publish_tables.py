@@ -1,8 +1,9 @@
 """radmap_publish_tables.py — commit frozen tables (work/radmap/tables) to branch radmap-exp-v1.
 
 Copies the CSV tables into <repo>/results/radmap_exp_v1/, commits on a temporary commit,
-pushes that commit to refs/heads/radmap-exp-v1 (fast-forward from current main ancestry),
-then resets the local checkout back to origin/main so later git pull --ff-only stays clean.
+merges any unmerged remote branch tip (ours wins on table conflicts), pushes the result to
+refs/heads/radmap-exp-v1, then resets the local checkout back to origin/main so later
+git pull --ff-only stays clean.
 """
 import os, sys, shutil, subprocess, json, time
 
@@ -45,6 +46,13 @@ def main():
     rc, msg = run(["git", "commit", "-m", "radmap EXP: frozen result tables (%d files)" % len(copied)])
     log.append("commit rc=%d %s" % (rc, msg))
     if rc == 0:
+        # if the remote branch has commits not in our history, merge it (our tables win conflicts)
+        rc_b, _ = run(["git", "rev-parse", "--verify", "origin/radmap-exp-v1"])
+        if rc_b == 0:
+            rc_a, _ = run(["git", "merge-base", "--is-ancestor", "origin/radmap-exp-v1", "HEAD"])
+            if rc_a != 0:
+                rc_m, msg = run(["git", "merge", "--no-edit", "-X", "ours", "origin/radmap-exp-v1"])
+                log.append("merge rc=%d %s" % (rc_m, msg))
         rc, msg = run(["git", "push", "origin", "HEAD:refs/heads/radmap-exp-v1"])
         log.append("push rc=%d %s" % (rc, msg))
     rc, msg = run(["git", "fetch", "origin"])
