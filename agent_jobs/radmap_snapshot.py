@@ -1,9 +1,10 @@
 """radmap_snapshot.py — off-machine snapshot of radmap results to branch radmap-exp-snapshots.
 
-Copies work/radmap/tables/*.csv, per-run result.json/error.json, the inputs manifest and a
-manifest of prediction files (names, bytes, sha256) into <repo>/results/radmap_exp_v1/snapshot/,
-commits and force-pushes that commit to refs/heads/radmap-exp-snapshots, then resets the local
-checkout to origin/main so later git pull --ff-only stays clean.
+Copies work/radmap/tables/*.csv, per-run result.json/error.json, compact telemetry summaries
+(config + eval + final records, not per-step), the inputs manifest and a manifest of prediction
+files (names, bytes, sha256) into <repo>/results/radmap_exp_v1/snapshot/, commits and
+force-pushes that commit to refs/heads/radmap-exp-snapshots, then resets the local checkout to
+origin/main so later git pull --ff-only stays clean.
 Read-only with respect to the work tables and predictions.
 """
 import os, sys, glob, json, shutil, subprocess, time, csv
@@ -23,11 +24,31 @@ def run(args, timeout=240):
     return p.returncode, " | ".join(t[:200] for t in tail)
 
 
+def telemetry_summary(src):
+    """Return compact telemetry (config/eval/final records) from a JSONL file, or None."""
+    try:
+        keep = []
+        with open(src, "r", encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    rec = json.loads(line)
+                except Exception:
+                    continue
+                if rec.get("type") in ("config", "eval", "final"):
+                    keep.append(rec)
+        return keep if keep else None
+    except Exception:
+        return None
+
+
 def main():
     dst = os.path.join(REPO, DST_REL)
-    for sub in ("tables", "runs"):
+    for sub in ("tables", "runs", "telemetry", "telemetry_rerun"):
         os.makedirs(os.path.join(dst, sub), exist_ok=True)
-    n = {"tables": 0, "runs": 0, "errors": 0, "preds": 0, "preds_bytes": 0}
+    n = {"tables": 0, "runs": 0, "errors": 0, "preds": 0, "preds_bytes": 0, "telemetry": 0, "telemetry_rerun": 0}
     for p in sorted(glob.glob(os.path.join(radmap_dir("tables"), "*.csv"))):
         shutil.copy2(p, os.path.join(dst, "tables", os.path.basename(p)))
         n["tables"] += 1
@@ -44,6 +65,21 @@ def main():
             n["errors"] += 1
         except Exception:
             pass
+    # compact telemetry summaries (per-step records stay on the workstation)
+    for p in sorted(glob.glob(os.path.join(radmap_dir("runs"), "*", "telemetry.jsonl"))):
+        rid = os.path.basename(os.path.dirname(p))
+        recs = telemetry_summary(p)
+        if recs:
+            with open(os.path.join(dst, "telemetry", rid + ".json"), "w", encoding="utf-8") as f:
+                json.dump(recs, f)
+            n["telemetry"] += 1
+    for p in sorted(glob.glob(os.path.join(radmap_dir("telemetry_rerun"), "*", "telemetry.jsonl"))):
+        rid = os.path.basename(os.path.dirname(p))
+        recs = telemetry_summary(p)
+        if recs:
+            with open(os.path.join(dst, "telemetry_rerun", rid + ".json"), "w", encoding="utf-8") as f:
+                json.dump(recs, f)
+            n["telemetry_rerun"] += 1
     # inputs manifest written by radmap_prep_inputs.py (wherever it lives under the work root)
     for cand in glob.glob(os.path.join(work_root(), "**", "radmap_inputs_manifest.json"), recursive=True):
         try:
@@ -66,8 +102,10 @@ def main():
     status = {"snapshot_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
               "tables": n["tables"], "run_results": n["runs"], "run_errors": n["errors"],
               "pred_files": n["preds"], "pred_bytes": n["preds_bytes"], "error_runs": errs,
-              "note": "prediction .npy arrays stay on the workstation; this branch holds tables, "
-                      "per-run result JSONs and prediction hashes"}
+              "telemetry_summaries": n["telemetry"], "telemetry_rerun_summaries": n["telemetry_rerun"],
+              "note": "prediction .npy arrays and per-step telemetry JSONL stay on the workstation; "
+                      "this branch holds tables, per-run result JSONs, compact telemetry summaries "
+                      "(config + eval + final) and prediction hashes"}
     with open(os.path.join(dst, "snapshot_status.json"), "w", encoding="utf-8") as f:
         json.dump(status, f, indent=1)
     log = []
@@ -92,8 +130,8 @@ def main():
     log.append("HEAD %s" % msg)
     print("\n".join(log))
     print("=== SUMMARY snapshot ===")
-    print("tables %d | run results %d | errors %d | pred files %d (%.1f MB, hashed only)" % (
-        n["tables"], n["runs"], n["errors"], n["preds"], n["preds_bytes"] / 1e6))
+    print("tables %d | run results %d | errors %d | pred files %d (%.1f MB, hashed only) | telemetry %d | telemetry_rerun %d" % (
+        n["tables"], n["runs"], n["errors"], n["preds"], n["preds_bytes"] / 1e6, n["telemetry"], n["telemetry_rerun"]))
     print("branch %s pushed=%s dest %s" % (BRANCH, pushed, dst))
 
 
