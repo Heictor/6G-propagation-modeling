@@ -1,0 +1,5 @@
+{
+ "run_id": "nf__within__Tokyo__N1000__f1__s0",
+ "error": "ValueError('operands could not be broadcast together with shapes (132,229,50) (132,229) ')",
+ "traceback": "Traceback (most recent call last):\n  File \"D:\\Documets\\GitHub\\6G-propagation-modeling\\agent_jobs\\radmap_train.py\", line 691, in main\n    status, res = run_one(spec)\n                  ~~~~~~~^^^^^^\n  File \"D:\\Documets\\GitHub\\6G-propagation-modeling\\agent_jobs\\radmap_train.py\", line 605, in run_one\n    src_vols, tgt, calib_mask = prepare_run(spec, seed)\n                                ~~~~~~~~~~~^^^^^^^^^^^^\n  File \"D:\\Documets\\GitHub\\6G-propagation-modeling\\agent_jobs\\radmap_train.py\", line 574, in prepare_run\n    train_mask = tgt[\"M\"] & (~strip)\n                 ~~~~~~~~~^~~~~~~~~~\nValueError: operands could not be broadcast together with shapes (132,229,50) (132,229) \n"
+}

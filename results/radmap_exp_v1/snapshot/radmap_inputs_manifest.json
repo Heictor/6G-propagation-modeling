@@ -1,0 +1,773 @@
+{
+ "version": "1.0",
+ "contract": "TH-1 v1.0",
+ "scs_khz": 30.0,
+ "n0_dbm": -72.27694155597914,
+ "fc_hz": 14000000000.0,
+ "m_per_deg": 111320.0,
+ "projection_note": "x=(lon-lon0)*cosd(lat0)*111320, y=(lat-lat0)*111320; reproduces deposited xVec/yVec and prepareSWASTARCityCache.m (contract's pi*R/180 with R=6371000 differs by 0.11%)",
+ "git_commit": "80aca540c2fd1ad3f132fce680925ad6ed2239ed",
+ "cities": {
+  "Chicago": {
+   "1000": {
+    "npz": "C:\\Users\\Heictor\\.notion-job-runner\\work\\radmap\\inputs\\radmap_inputs_v1.0_Chicago_1000.npz",
+    "npz_bytes": 24744472,
+    "volume_path": "C:\\Users\\Heictor\\.notion-job-runner\\work\\out\\4343d6db750e8187a73fe2ea314efe80\\deposits\\Dataset\\6G\\Results\\Data\\Chicago\\1000\\SINR_3D_Chicago_1000_volumeField.mat",
+    "volume_sha256": "3e312fc59139b6e0aa22e7eb32c4776afdb73f3d7bad872baed316f351427640",
+    "shape": [
+     72,
+     63,
+     50
+    ],
+    "valid_frac": 0.9419444444444445,
+    "valid_count": 213633,
+    "x_range": [
+     -310.80382787109454,
+     309.19617212890546
+    ],
+    "y_range": [
+     -356.22399999996077,
+     353.77600000003923
+    ],
+    "z_range": [
+     1.5,
+     99.5
+    ],
+    "input_finite": true,
+    "los_frac": 0.01374338660389185,
+    "raster_validation": {
+     "mismatch_frac": null,
+     "n_voxels": null,
+     "case_file": "Chicago_B0_Rooftop_05dB.mat",
+     "note": "no obstacleMask field; keys=[]"
+    },
+    "gnb": {
+     "serving": [
+      0.0,
+      0.0,
+      30.0
+     ],
+     "interferers": [
+      [
+       -299.31098828994806,
+       185.3590949122554,
+       30.0
+      ],
+      [
+       260.13590187719774,
+       257.1563747551872,
+       30.0
+      ],
+      [
+       -206.63311071339882,
+       -218.6364628182531,
+       30.0
+      ],
+      [
+       245.80819712732693,
+       -223.87900684918947,
+       30.0
+      ]
+     ],
+     "interferer_latlon": [
+      [
+       41.88296510146346,
+       -87.63526133327662
+      ],
+      [
+       41.88361006445163,
+       -87.62851133327662
+      ],
+      [
+       41.8793359642219,
+       -87.63414312941377
+      ],
+      [
+       41.87928886986302,
+       -87.62868420403301
+      ]
+     ]
+    },
+    "osm": {
+     "source": "overpass:https://overpass-api.de/api/interpreter",
+     "extract_date": "2026-12-24",
+     "n_buildings": 257,
+     "flag": null
+    },
+    "created": "2026-12-24T14:53:04Z"
+   },
+   "2000": {
+    "npz": "C:\\Users\\Heictor\\.notion-job-runner\\work\\radmap\\inputs\\radmap_inputs_v1.0_Chicago_2000.npz",
+    "npz_bytes": 24744472,
+    "volume_path": "C:\\Users\\Heictor\\.notion-job-runner\\work\\out\\4343d6db750e8187a73fe2ea314efe80\\deposits\\Dataset\\6G\\Results\\Data\\Chicago\\2000\\SINR_3D_Chicago_2000_volumeField.mat",
+    "volume_sha256": "67c20c3307d2173be994d111ce76856635b1adacd936e537646acbaa799af5f5",
+    "shape": [
+     72,
+     63,
+     50
+    ],
+    "valid_frac": 0.9419444444444445,
+    "valid_count": 213633,
+    "x_range": [
+     -310.80382787109454,
+     309.19617212890546
+    ],
+    "y_range": [
+     -356.22399999996077,
+     353.77600000003923
+    ],
+    "z_range": [
+     1.5,
+     99.5
+    ],
+    "input_finite": true,
+    "los_frac": 0.01374338660389185,
+    "raster_validation": {
+     "mismatch_frac": null,
+     "n_voxels": null,
+     "case_file": "Chicago_B0_Rooftop_05dB.mat",
+     "note": "no obstacleMask field; keys=[]"
+    },
+    "gnb": {
+     "serving": [
+      0.0,
+      0.0,
+      30.0
+     ],
+     "interferers": [
+      [
+       -299.31098828994806,
+       185.3590949122554,
+       30.0
+      ],
+      [
+       260.13590187719774,
+       257.1563747551872,
+       30.0
+      ],
+      [
+       -206.63311071339882,
+       -218.6364628182531,
+       30.0
+      ],
+      [
+       245.80819712732693,
+       -223.87900684918947,
+       30.0
+      ]
+     ],
+     "interferer_latlon": [
+      [
+       41.88296510146346,
+       -87.63526133327662
+      ],
+      [
+       41.88361006445163,
+       -87.62851133327662
+      ],
+      [
+       41.8793359642219,
+       -87.63414312941377
+      ],
+      [
+       41.87928886986302,
+       -87.62868420403301
+      ]
+     ]
+    },
+    "osm": {
+     "source": "overpass:https://overpass-api.de/api/interpreter",
+     "extract_date": "2026-12-24",
+     "n_buildings": 257,
+     "flag": null
+    },
+    "created": "2026-12-24T14:53:04Z"
+   }
+  },
+  "SaoPaulo": {
+   "1000": {
+    "npz": "C:\\Users\\Heictor\\.notion-job-runner\\work\\radmap\\inputs\\radmap_inputs_v1.0_SaoPaulo_1000.npz",
+    "npz_bytes": 50782364,
+    "volume_path": "C:\\Users\\Heictor\\.notion-job-runner\\work\\out\\4343d6db750e8187a73fe2ea314efe80\\deposits\\Dataset\\6G\\Results\\Data\\SaoPaulo\\1000\\SINR_3D_SaoPaulo_1000_volumeField.mat",
+    "volume_sha256": "275f9ce9075cd52fe0c69536b108302fc733f99b7309bf4e9eb4477b6e17dd9b",
+    "shape": [
+     95,
+     98,
+     50
+    ],
+    "valid_frac": 0.942687432867884,
+    "valid_count": 438821,
+    "x_range": [
+     -487.73615972068166,
+     482.26384027931834
+    ],
+    "y_range": [
+     -473.44396000003167,
+     466.55603999996833
+    ],
+    "z_range": [
+     1.5,
+     99.5
+    ],
+    "input_finite": true,
+    "los_frac": 0.17434801161289215,
+    "raster_validation": {
+     "mismatch_frac": null,
+     "n_voxels": null,
+     "case_file": "SaoPaulo_B0_Rooftop_05dB.mat",
+     "note": "no obstacleMask field; keys=[]"
+    },
+    "gnb": {
+     "serving": [
+      0.0,
+      0.0,
+      30.0
+     ],
+     "interferers": [
+      [
+       -469.7007530147759,
+       236.27105964763388,
+       30.0
+      ],
+      [
+       408.2243344822336,
+       327.7886590215518,
+       30.0
+      ],
+      [
+       -324.26383092198336,
+       -278.68861127199057,
+       30.0
+      ],
+      [
+       385.7402494545256,
+       -285.3711073971951,
+       30.0
+      ]
+     ],
+     "interferer_latlon": [
+      [
+       -23.562685550667915,
+       -46.656978246149926
+      ],
+      [
+       -23.561863437845656,
+       -46.64837424614993
+      ],
+      [
+       -23.567311490938483,
+       -46.65555290895942
+      ],
+      [
+       -23.567371520547944,
+       -46.64859459874075
+      ]
+     ]
+    },
+    "osm": {
+     "source": "overpass:https://overpass-api.de/api/interpreter",
+     "extract_date": "2026-12-24",
+     "n_buildings": 1919,
+     "flag": null
+    },
+    "created": "2026-12-24T14:53:06Z"
+   },
+   "2000": {
+    "npz": "C:\\Users\\Heictor\\.notion-job-runner\\work\\radmap\\inputs\\radmap_inputs_v1.0_SaoPaulo_2000.npz",
+    "npz_bytes": 50782364,
+    "volume_path": "C:\\Users\\Heictor\\.notion-job-runner\\work\\out\\4343d6db750e8187a73fe2ea314efe80\\deposits\\Dataset\\6G\\Results\\Data\\SaoPaulo\\2000\\SINR_3D_SaoPaulo_2000_volumeField.mat",
+    "volume_sha256": "1c82555599cef6916d125c70ff8c85197d2e040691195c0cf54a4b617d89858a",
+    "shape": [
+     95,
+     98,
+     50
+    ],
+    "valid_frac": 0.942687432867884,
+    "valid_count": 438821,
+    "x_range": [
+     -487.73615972068166,
+     482.26384027931834
+    ],
+    "y_range": [
+     -473.44396000003167,
+     466.55603999996833
+    ],
+    "z_range": [
+     1.5,
+     99.5
+    ],
+    "input_finite": true,
+    "los_frac": 0.17434801161289215,
+    "raster_validation": {
+     "mismatch_frac": null,
+     "n_voxels": null,
+     "case_file": "SaoPaulo_B0_Rooftop_05dB.mat",
+     "note": "no obstacleMask field; keys=[]"
+    },
+    "gnb": {
+     "serving": [
+      0.0,
+      0.0,
+      30.0
+     ],
+     "interferers": [
+      [
+       -469.7007530147759,
+       236.27105964763388,
+       30.0
+      ],
+      [
+       408.2243344822336,
+       327.7886590215518,
+       30.0
+      ],
+      [
+       -324.26383092198336,
+       -278.68861127199057,
+       30.0
+      ],
+      [
+       385.7402494545256,
+       -285.3711073971951,
+       30.0
+      ]
+     ],
+     "interferer_latlon": [
+      [
+       -23.562685550667915,
+       -46.656978246149926
+      ],
+      [
+       -23.561863437845656,
+       -46.64837424614993
+      ],
+      [
+       -23.567311490938483,
+       -46.65555290895942
+      ],
+      [
+       -23.567371520547944,
+       -46.64859459874075
+      ]
+     ]
+    },
+    "osm": {
+     "source": "overpass:https://overpass-api.de/api/interpreter",
+     "extract_date": "2026-12-24",
+     "n_buildings": 1919,
+     "flag": null
+    },
+    "created": "2026-12-24T14:53:06Z"
+   },
+   "4000": {
+    "npz": "C:\\Users\\Heictor\\.notion-job-runner\\work\\radmap\\inputs\\radmap_inputs_v1.0_SaoPaulo_4000.npz",
+    "npz_bytes": 50782364,
+    "volume_path": "C:\\Users\\Heictor\\.notion-job-runner\\work\\out\\4343d6db750e8187a73fe2ea314efe80\\deposits\\Dataset\\6G\\Results\\Data\\SaoPaulo\\4000\\SINR_3D_SaoPaulo_4000_volumeField.mat",
+    "volume_sha256": "dba52a8d1ed1e262c1f83321a725b026e773dd20507ec91715bd431f6536d457",
+    "shape": [
+     95,
+     98,
+     50
+    ],
+    "valid_frac": 0.942687432867884,
+    "valid_count": 438821,
+    "x_range": [
+     -487.73615972068166,
+     482.26384027931834
+    ],
+    "y_range": [
+     -473.44396000003167,
+     466.55603999996833
+    ],
+    "z_range": [
+     1.5,
+     99.5
+    ],
+    "input_finite": true,
+    "los_frac": 0.17434801161289215,
+    "raster_validation": {
+     "mismatch_frac": null,
+     "n_voxels": null,
+     "case_file": "SaoPaulo_B0_Rooftop_05dB.mat",
+     "note": "no obstacleMask field; keys=[]"
+    },
+    "gnb": {
+     "serving": [
+      0.0,
+      0.0,
+      30.0
+     ],
+     "interferers": [
+      [
+       -469.7007530147759,
+       236.27105964763388,
+       30.0
+      ],
+      [
+       408.2243344822336,
+       327.7886590215518,
+       30.0
+      ],
+      [
+       -324.26383092198336,
+       -278.68861127199057,
+       30.0
+      ],
+      [
+       385.7402494545256,
+       -285.3711073971951,
+       30.0
+      ]
+     ],
+     "interferer_latlon": [
+      [
+       -23.562685550667915,
+       -46.656978246149926
+      ],
+      [
+       -23.561863437845656,
+       -46.64837424614993
+      ],
+      [
+       -23.567311490938483,
+       -46.65555290895942
+      ],
+      [
+       -23.567371520547944,
+       -46.64859459874075
+      ]
+     ]
+    },
+    "osm": {
+     "source": "overpass:https://overpass-api.de/api/interpreter",
+     "extract_date": "2026-12-24",
+     "n_buildings": 1919,
+     "flag": null
+    },
+    "created": "2026-12-24T14:53:06Z"
+   }
+  },
+  "Tokyo": {
+   "1000": {
+    "npz": "C:\\Users\\Heictor\\.notion-job-runner\\work\\radmap\\inputs\\radmap_inputs_v1.0_Tokyo_1000.npz",
+    "npz_bytes": 164870440,
+    "volume_path": "C:\\Users\\Heictor\\.notion-job-runner\\work\\out\\4343d6db750e8187a73fe2ea314efe80\\deposits\\Dataset\\6G\\Results\\Data\\Tokyo\\1000\\SINR_3D_Tokyo_1000_volumeField.mat",
+    "volume_sha256": "d196934fd453251f9a428626b51a17a20d58c2e993bb2d9885f0b7db851f6485",
+    "shape": [
+     132,
+     229,
+     50
+    ],
+    "valid_frac": 0.9590968638348552,
+    "valid_count": 1449579,
+    "x_range": [
+     -1142.8323023651865,
+     1137.1676976348135
+    ],
+    "y_range": [
+     -656.7880000000513,
+     653.2119999999487
+    ],
+    "z_range": [
+     1.5,
+     99.5
+    ],
+    "input_finite": true,
+    "los_frac": 0.7122442722320557,
+    "raster_validation": {
+     "mismatch_frac": null,
+     "n_voxels": null,
+     "case_file": "Tokyo_B0_Rooftop_05dB.mat",
+     "note": "shape mismatch raster [132, 229, 50] vs obstacle [50, 229, 132]",
+     "obstacle_key": "obstacleMask",
+     "obstacle_shape": [
+      50,
+      229,
+      132
+     ]
+    },
+    "gnb": {
+     "serving": [
+      0.0,
+      0.0,
+      30.0
+     ],
+     "interferers": [
+      [
+       -802.4605594734148,
+       455.5484710522967,
+       30.0
+      ],
+      [
+       697.4311319212973,
+       632.0013236843266,
+       30.0
+      ],
+      [
+       -553.9887545608478,
+       -537.3327184214113,
+       30.0
+      ],
+      [
+       659.0181821129654,
+       -550.2170763160029,
+       30.0
+      ]
+     ],
+     "interferer_latlon": [
+      [
+       35.69279224282296,
+       139.73232459330143
+      ],
+      [
+       35.694377338516745,
+       139.74891375598085
+      ],
+      [
+       35.683873080143535,
+       139.73507275119616
+      ],
+      [
+       35.68375733851674,
+       139.74848889952153
+      ]
+     ]
+    },
+    "osm": {
+     "source": "overpass:tiled",
+     "extract_date": "2026-12-24",
+     "n_buildings": 3128,
+     "flag": null
+    },
+    "created": "2026-12-24T15:12:56Z"
+   },
+   "2000": {
+    "npz": "C:\\Users\\Heictor\\.notion-job-runner\\work\\radmap\\inputs\\radmap_inputs_v1.0_Tokyo_2000.npz",
+    "npz_bytes": 164870440,
+    "volume_path": "C:\\Users\\Heictor\\.notion-job-runner\\work\\out\\4343d6db750e8187a73fe2ea314efe80\\deposits\\Dataset\\6G\\Results\\Data\\Tokyo\\2000\\SINR_3D_Tokyo_2000_volumeField.mat",
+    "volume_sha256": "5ab4765b40175255471c1f998da2b6d2f5d477e6f4ed6a4b199f9fec52da9873",
+    "shape": [
+     132,
+     229,
+     50
+    ],
+    "valid_frac": 0.9590968638348552,
+    "valid_count": 1449579,
+    "x_range": [
+     -1142.8323023651865,
+     1137.1676976348135
+    ],
+    "y_range": [
+     -656.7880000000513,
+     653.2119999999487
+    ],
+    "z_range": [
+     1.5,
+     99.5
+    ],
+    "input_finite": true,
+    "los_frac": 0.7122442722320557,
+    "raster_validation": {
+     "mismatch_frac": null,
+     "n_voxels": null,
+     "case_file": "Tokyo_B0_Rooftop_05dB.mat",
+     "note": "shape mismatch raster [132, 229, 50] vs obstacle [50, 229, 132]",
+     "obstacle_key": "obstacleMask",
+     "obstacle_shape": [
+      50,
+      229,
+      132
+     ]
+    },
+    "gnb": {
+     "serving": [
+      0.0,
+      0.0,
+      30.0
+     ],
+     "interferers": [
+      [
+       -802.4605594734148,
+       455.5484710522967,
+       30.0
+      ],
+      [
+       697.4311319212973,
+       632.0013236843266,
+       30.0
+      ],
+      [
+       -553.9887545608478,
+       -537.3327184214113,
+       30.0
+      ],
+      [
+       659.0181821129654,
+       -550.2170763160029,
+       30.0
+      ]
+     ],
+     "interferer_latlon": [
+      [
+       35.69279224282296,
+       139.73232459330143
+      ],
+      [
+       35.694377338516745,
+       139.74891375598085
+      ],
+      [
+       35.683873080143535,
+       139.73507275119616
+      ],
+      [
+       35.68375733851674,
+       139.74848889952153
+      ]
+     ]
+    },
+    "osm": {
+     "source": "overpass:tiled",
+     "extract_date": "2026-12-24",
+     "n_buildings": 3128,
+     "flag": null
+    },
+    "created": "2026-12-24T15:12:56Z"
+   },
+   "4000": {
+    "npz": "C:\\Users\\Heictor\\.notion-job-runner\\work\\radmap\\inputs\\radmap_inputs_v1.0_Tokyo_4000.npz",
+    "npz_bytes": 164870440,
+    "volume_path": "C:\\Users\\Heictor\\.notion-job-runner\\work\\out\\4343d6db750e8187a73fe2ea314efe80\\deposits\\Dataset\\6G\\Results\\Data\\Tokyo\\4000\\SINR_3D_Tokyo_4000_volumeField.mat",
+    "volume_sha256": "e5cee606114a5bfc33c27a1e5d58c09b6ce8712371b0bf1737cf91964e7424a4",
+    "shape": [
+     132,
+     229,
+     50
+    ],
+    "valid_frac": 0.9590968638348552,
+    "valid_count": 1449579,
+    "x_range": [
+     -1142.8323023651865,
+     1137.1676976348135
+    ],
+    "y_range": [
+     -656.7880000000513,
+     653.2119999999487
+    ],
+    "z_range": [
+     1.5,
+     99.5
+    ],
+    "input_finite": true,
+    "los_frac": 0.7122442722320557,
+    "raster_validation": {
+     "mismatch_frac": null,
+     "n_voxels": null,
+     "case_file": "Tokyo_B0_Rooftop_05dB.mat",
+     "note": "shape mismatch raster [132, 229, 50] vs obstacle [50, 229, 132]",
+     "obstacle_key": "obstacleMask",
+     "obstacle_shape": [
+      50,
+      229,
+      132
+     ]
+    },
+    "gnb": {
+     "serving": [
+      0.0,
+      0.0,
+      30.0
+     ],
+     "interferers": [
+      [
+       -802.4605594734148,
+       455.5484710522967,
+       30.0
+      ],
+      [
+       697.4311319212973,
+       632.0013236843266,
+       30.0
+      ],
+      [
+       -553.9887545608478,
+       -537.3327184214113,
+       30.0
+      ],
+      [
+       659.0181821129654,
+       -550.2170763160029,
+       30.0
+      ]
+     ],
+     "interferer_latlon": [
+      [
+       35.69279224282296,
+       139.73232459330143
+      ],
+      [
+       35.694377338516745,
+       139.74891375598085
+      ],
+      [
+       35.683873080143535,
+       139.73507275119616
+      ],
+      [
+       35.68375733851674,
+       139.74848889952153
+      ]
+     ]
+    },
+    "osm": {
+     "source": "overpass:tiled",
+     "extract_date": "2026-12-24",
+     "n_buildings": 3128,
+     "flag": null
+    },
+    "created": "2026-12-24T15:12:56Z"
+   }
+  }
+ },
+ "osm_sources": {
+  "Chicago": {
+   "path": "C:\\Users\\Heictor\\.notion-job-runner\\work\\radmap\\osm\\Chicago_overpass.json",
+   "source": "overpass:https://overpass-api.de/api/interpreter",
+   "query": "[out:json][timeout:180];(way[\"building\"](41.8777800,-87.6357750,41.8848200,-87.6275250);relation[\"building\"](41.8777800,-87.6357750,41.8848200,-87.6275250););out tags geom;",
+   "bbox": [
+    41.87778,
+    -87.63577500000001,
+    41.884820000000005,
+    -87.62752499999999
+   ],
+   "extract_date": "2026-12-24",
+   "format": "overpass_json"
+  },
+  "SaoPaulo": {
+   "path": "C:\\Users\\Heictor\\.notion-job-runner\\work\\radmap\\osm\\SaoPaulo_overpass.json",
+   "source": "overpass:https://overpass-api.de/api/interpreter",
+   "query": "[out:json][timeout:180];(way[\"building\"](-23.5694863,-46.6576330,-23.5601297,-46.6471170);relation[\"building\"](-23.5694863,-46.6576330,-23.5601297,-46.6471170););out tags geom;",
+   "bbox": [
+    -23.5694863,
+    -46.657633000000004,
+    -23.5601297,
+    -46.647117
+   ],
+   "extract_date": "2026-12-24",
+   "format": "overpass_json"
+  },
+  "Tokyo": {
+   "path": "C:\\Users\\Heictor\\.notion-job-runner\\work\\radmap\\osm\\Tokyo_overpass.json",
+   "source": "overpass:tiled",
+   "bbox": [
+    35.68221,
+    139.727296,
+    35.695190000000004,
+    139.755104
+   ],
+   "extract_date": "2026-12-24",
+   "format": "overpass_json",
+   "n_tiles": 12
+  }
+ }
+}
