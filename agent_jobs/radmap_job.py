@@ -3,6 +3,7 @@
 Reads defaults from agent_jobs/radmap_job.json; any CLI flag overrides them:
   --cmd prep|baselines|train|plan|collect|work  --budget_s  --train_budget_s
   --baseline_budget_s  --plan_budget_s  --only_models a,b  --max_runs N  --run_id ID
+  --rerun_done (train cmd only: retrain completed runs to collect telemetry)
 """
 import os, sys, json, time, subprocess, argparse
 
@@ -39,11 +40,14 @@ def main():
     ap.add_argument("--only_models", default=None)
     ap.add_argument("--max_runs", type=int, default=None)
     ap.add_argument("--run_id", default=None)
+    ap.add_argument("--rerun_done", action="store_true")
     a, _ = ap.parse_known_args()
     for k in ("cmd", "budget_s", "train_budget_s", "baseline_budget_s", "plan_budget_s", "only_models", "max_runs", "run_id"):
         v = getattr(a, k)
         if v is not None:
             spec[k] = v
+    if a.rerun_done:
+        spec["rerun_done"] = True
     cmd = spec.get("cmd", "work")
     budget = float(spec.get("budget_s", 5400))
     log("=== radmap_job cmd=%s budget=%s spec=%s ===" % (cmd, budget, {k: v for k, v in spec.items() if k != "cmd"}))
@@ -80,6 +84,8 @@ def main():
                 args += ["--max_runs", str(spec["max_runs"])]
             if spec.get("run_id"):
                 args += ["--run_id", str(spec["run_id"])]
+            if spec.get("rerun_done"):
+                args += ["--rerun_done"]
             run_py("radmap_train.py", args)
         if cmd == "train":
             return
