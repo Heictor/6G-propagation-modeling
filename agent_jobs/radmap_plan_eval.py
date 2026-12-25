@@ -41,7 +41,8 @@ def stitch_within(rows):
     if any(k not in by_fold for k in range(5)):
         return None
     ref = by_fold[0]
-    z = np.load(radmap_dir("inputs", "radmap_inputs_v1.0_%s_%d.npz" % (ref["city"], ref["N"])))
+    inp = os.path.join(radmap_dir("inputs"), "radmap_inputs_v1.0_%s_%d.npz" % (ref["city"], ref["N"]))
+    z = np.load(inp)
     valid = z["valid_mask"].astype(bool)
     ny, nx, nz = valid.shape
     out = np.full((ny, nx, nz), np.nan, dtype=np.float32)
@@ -76,6 +77,7 @@ def main():
     work.sort(key=lambda w: (0 if w[0] == 2000 else 1, 0 if w[1] == "loco" else 1, w[2], w[4]))
     log("pending planning groups: %d" % len(work))
     done = 0
+    errors = {}
     vol_cache = {}
     planner_cache = {}
     for (N, protocol, city, seed, model_row, key, rows) in work:
@@ -143,8 +145,19 @@ def main():
             import traceback
             traceback.print_exc()
             log("planning ERROR %s: %r" % (key, e))
+            ek = "%s: %s" % (type(e).__name__, str(e)[:140])
+            errors[ek] = errors.get(ek, 0) + 1
     log("\n=== SUMMARY planning ===")
     log("evaluated_groups %d; elapsed_s %.1f" % (done, time.time() - T0))
+    if errors:
+        log("errors %d groups:" % sum(errors.values()))
+        for ek, cnt in sorted(errors.items(), key=lambda kv: -kv[1])[:6]:
+            log("  %dx %s" % (cnt, ek))
+    try:
+        save_json({"evaluated_groups": done, "errors": errors, "elapsed_s": time.time() - T0},
+                  os.path.join(out_dir(), "radmap_plan_status.json"))
+    except Exception:
+        pass
 
 
 def _fmt(x):
