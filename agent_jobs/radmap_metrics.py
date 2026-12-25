@@ -328,12 +328,14 @@ def evaluate_planning(pred, true, valid, city, tau, case_info, pred_mask_valid=T
             sy, sx, sz, gy, gx, gz = sy - 1, sx - 1, sz - 1, gy - 1, gx - 1, gz - 1
             if not (0 <= sy < ny and 0 <= sx < nx and 0 <= sz < nz and 0 <= gy < ny and 0 <= gx < nx and 0 <= gz < nz):
                 continue
-        if ref_routes is not None and i in ref_routes:
+        if ref_routes is not None and i in ref_routes and isinstance(ref_routes[i], dict) and "L" in ref_routes[i]:
             rr_ref = ref_routes[i]
         else:
-            rr_ref = planner.plan((sy, sx, sz), (gy, gx, gz))
+            rr_plan = planner.plan((sy, sx, sz), (gy, gx, gz))
+            rr_ref = {"success": bool(rr_plan["success"]),
+                      "L": float(rr_plan["length"]) if rr_plan["success"] else None}
             if ref_routes is not None:
-                ref_routes[i] = {"success": bool(rr_ref["success"]), "L": float(rr_ref["length"]) if rr_ref["success"] else None}
+                ref_routes[i] = rr_ref
         if not rr_ref["success"]:
             res["n_excluded_no_true_route"] += 1
             continue
