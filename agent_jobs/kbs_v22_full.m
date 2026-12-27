@@ -37,13 +37,13 @@ parfor i=1:numel(missions)
     try
         rec=kbs_v22_run_mission(M.file,M.threshold,M.pairRow);
         rec.Key=string(M.key); rec.CompletedAt=string(datetime('now','TimeZone','UTC'));
-        save(ck,'rec','-v7.3');
+        kbs_v22_parsave(ck,rec);
         send(q,sprintf('%d/%d %s %s gain=%.3f ratio=%.4f',i,numel(missions),M.key,char(rec.StopReason),rec.Gain_dB,rec.LengthRatio));
     catch ME
         rec=struct('Key',string(M.key),'Case',string(M.caseName),'PairID',string(M.pairID), ...
             'Threshold_dB',double(M.threshold),'Success',false,'Complete',false, ...
             'StopReason',"exception",'Error',string(getReport(ME,'extended','hyperlinks','off')));
-        save(ck,'rec','-v7.3');
+        kbs_v22_parsave(ck,rec);
         send(q,sprintf('ERROR %d/%d %s: %s',i,numel(missions),M.key,ME.message));
     end
 end
