@@ -119,9 +119,40 @@ def main():
     out = "\n".join(L)
     with open(os.path.join(tdir, "headline_summary.md"), "w", encoding="utf-8") as f:
         f.write(out + "\n")
-    # print: keep the last 55 lines so Result is compact
-    for line in L[-55:]:
-        print(line)
+    part = ""
+    for i, a in enumerate(sys.argv[1:]):
+        if a == "--part" and i + 1 < len(sys.argv) - 1:
+            part = sys.argv[i + 2]
+    if part == "top":
+        # compact top: counts, coverage, LOCO N=2000, within N=2000, baselines N=2000 (<=45 lines)
+        print(L[1]); print(L[2]); print("")
+        print("-- LOCO N=2000 (mean over seeds 0,1,2): RMSE+-std / MAE / F1@5/8/10 ; macro RMSE --")
+        for m in MODELS:
+            parts = []
+            for city in ("Chicago", "SaoPaulo", "Tokyo"):
+                a = idx.get((m, "loco", city, 2000))
+                if a:
+                    parts.append("%s %s+-%s/%s/%s/%s/%s" % (city[:3], fmt(fnum(a.get("rmse_mean"))), fmt(fnum(a.get("rmse_std"))),
+                                                           fmt(fnum(a.get("mae_mean"))), fmt(fnum(a.get("tau5_outage_f1_mean"))),
+                                                           fmt(fnum(a.get("tau8_outage_f1_mean"))), fmt(fnum(a.get("tau10_outage_f1_mean")))))
+            if parts:
+                ma = macro.get((m, "loco", 2000))
+                print("%-8s %s | macro %s" % (m, " ; ".join(parts), fmt(fnum(ma.get("rmse_mean"))) if ma else "NA"))
+        print("")
+        print("-- within-city N=2000 (mean+-std over 5 folds): RMSE+-std / MAE / F1@5 --")
+        for m in MODELS:
+            parts = []
+            for city in ("Chicago", "SaoPaulo", "Tokyo"):
+                a = idx.get((m, "within", city, 2000))
+                if a:
+                    parts.append("%s %s+-%s/%s/%s" % (city[:3], fmt(fnum(a.get("rmse_mean"))), fmt(fnum(a.get("rmse_std"))),
+                                                     fmt(fnum(a.get("mae_mean"))), fmt(fnum(a.get("tau5_outage_f1_mean")))))
+            if parts:
+                print("%-8s %s" % (m, " ; ".join(parts)))
+    else:
+        # print: keep the last 55 lines so Result is compact
+        for line in L[-55:]:
+            print(line)
 
 
 if __name__ == "__main__":
