@@ -1,10 +1,11 @@
 """radmap_snapshot.py — off-machine snapshot of radmap results to branch radmap-exp-snapshots.
 
 Copies work/radmap/tables/*.csv, per-run result.json/error.json, compact telemetry summaries
-(config + eval + final records, not per-step), the inputs manifest and a manifest of prediction
-files (names, bytes, sha256) into <repo>/results/radmap_exp_v1/snapshot/, commits and
-force-pushes that commit to refs/heads/radmap-exp-snapshots, then resets the local checkout to
-origin/main so later git pull --ff-only stays clean.
+(config + eval + final records, not per-step), the authoritative inputs manifest
+(work/radmap/inputs/radmap_inputs_manifest.json, explicit path), the superseded N0-30kHz runs
+(work/radmap/runs_superseded/n0_30khz/), and a manifest of prediction files (names, bytes, sha256)
+into <repo>/results/radmap_exp_v1/snapshot/, commits and force-pushes that commit to
+refs/heads/radmap-exp-snapshots, then resets the local checkout to origin/main.
 Read-only with respect to the work tables and predictions.
 """
 import os, sys, glob, json, shutil, subprocess, time, csv
@@ -46,9 +47,10 @@ def telemetry_summary(src):
 
 def main():
     dst = os.path.join(REPO, DST_REL)
-    for sub in ("tables", "runs", "telemetry", "telemetry_rerun"):
+    for sub in ("tables", "runs", "telemetry", "telemetry_rerun", "runs_superseded_n0_30khz"):
         os.makedirs(os.path.join(dst, sub), exist_ok=True)
-    n = {"tables": 0, "runs": 0, "errors": 0, "preds": 0, "preds_bytes": 0, "telemetry": 0, "telemetry_rerun": 0}
+    n = {"tables": 0, "runs": 0, "errors": 0, "preds": 0, "preds_bytes": 0,
+         "telemetry": 0, "telemetry_rerun": 0, "superseded": 0}
     for p in sorted(glob.glob(os.path.join(radmap_dir("tables"), "*.csv"))):
         shutil.copy2(p, os.path.join(dst, "tables", os.path.basename(p)))
         n["tables"] += 1
@@ -80,13 +82,26 @@ def main():
             with open(os.path.join(dst, "telemetry_rerun", rid + ".json"), "w", encoding="utf-8") as f:
                 json.dump(recs, f)
             n["telemetry_rerun"] += 1
-    # inputs manifest written by radmap_prep_inputs.py (wherever it lives under the work root)
-    for cand in glob.glob(os.path.join(work_root(), "**", "radmap_inputs_manifest.json"), recursive=True):
+    # superseded N0-30kHz runs: list + per-run result JSONs archived (never deleted) on the workstation
+    sup = []
+    for p in sorted(glob.glob(os.path.join(radmap_dir("runs_superseded", "n0_30khz"), "*", "result.json"))):
+        rid = os.path.basename(os.path.dirname(p))
+        sup.append(rid)
         try:
-            shutil.copy2(cand, os.path.join(dst, "radmap_inputs_manifest.json"))
-            break
+            shutil.copy2(p, os.path.join(dst, "runs_superseded_n0_30khz", rid + ".json"))
+            n["superseded"] += 1
         except Exception:
             pass
+    with open(os.path.join(dst, "runs_superseded_n0_30khz", "superseded_manifest.json"), "w", encoding="utf-8") as f:
+        json.dump({"reason": "SCS corrected 30 kHz -> 15 kHz; N0 -72.2769 -> -75.2872 dBm; "
+                             "PI-FNO/TL-PINN runs archived and retrained",
+                   "n_superseded": len(sup), "run_ids": sup}, f, indent=1)
+    # authoritative inputs manifest: explicit path under work/radmap/inputs
+    manifest_path = os.path.join(radmap_dir("inputs"), "radmap_inputs_manifest.json")
+    manifest_copied = False
+    if os.path.isfile(manifest_path):
+        shutil.copy2(manifest_path, os.path.join(dst, "radmap_inputs_manifest.json"))
+        manifest_copied = True
     # predictions manifest: arrays stay on the workstation, only names/sizes/hashes are committed
     rows = []
     for p in sorted(glob.glob(os.path.join(radmap_dir("preds"), "*.npy"))):
@@ -103,9 +118,14 @@ def main():
               "tables": n["tables"], "run_results": n["runs"], "run_errors": n["errors"],
               "pred_files": n["preds"], "pred_bytes": n["preds_bytes"], "error_runs": errs,
               "telemetry_summaries": n["telemetry"], "telemetry_rerun_summaries": n["telemetry_rerun"],
+              "superseded_n0_30khz_runs": n["superseded"],
+              "inputs_manifest_copied": manifest_copied,
+              "inputs_manifest_path": manifest_path,
+              "inputs_manifest_sha256": sha256_file(manifest_path) if manifest_copied else None,
               "note": "prediction .npy arrays and per-step telemetry JSONL stay on the workstation; "
                       "this branch holds tables, per-run result JSONs, compact telemetry summaries "
-                      "(config + eval + final) and prediction hashes"}
+                      "(config + eval + final), superseded N0-30kHz run results, the authoritative "
+                      "inputs manifest and prediction hashes"}
     with open(os.path.join(dst, "snapshot_status.json"), "w", encoding="utf-8") as f:
         json.dump(status, f, indent=1)
     log = []
@@ -130,8 +150,9 @@ def main():
     log.append("HEAD %s" % msg)
     print("\n".join(log))
     print("=== SUMMARY snapshot ===")
-    print("tables %d | run results %d | errors %d | pred files %d (%.1f MB, hashed only) | telemetry %d | telemetry_rerun %d" % (
-        n["tables"], n["runs"], n["errors"], n["preds"], n["preds_bytes"] / 1e6, n["telemetry"], n["telemetry_rerun"]))
+    print("tables %d | run results %d | errors %d | pred files %d (%.1f MB, hashed only) | telemetry %d | telemetry_rerun %d | superseded %d | manifest_copied %s" % (
+        n["tables"], n["runs"], n["errors"], n["preds"], n["preds_bytes"] / 1e6,
+        n["telemetry"], n["telemetry_rerun"], n["superseded"], manifest_copied))
     print("branch %s pushed=%s dest %s" % (BRANCH, pushed, dst))
 
 
