@@ -123,7 +123,25 @@ def main():
     for i, a in enumerate(sys.argv[1:]):
         if a == "--part" and i + 1 < len(sys.argv) - 1:
             part = sys.argv[i + 2]
-    if part == "top":
+    if part == "plan2000":
+        def avgv(vals):
+            v = [x for x in vals if x is not None]
+            return sum(v) / len(v) if v else None
+        print("-- planning-aware N=2000, macro over city groups: tau -> FR/raw/gmin_dB/rho/no_route --")
+        for proto in ("loco", "within"):
+            for m in MODELS:
+                parts = []
+                for tau in (5.0, 8.0, 10.0):
+                    ps = [p for (mm, pp, cc, nn, tt), lst in pidx.items() if mm == m and pp == proto and nn == 2000 and tt == tau for p in lst]
+                    if not ps:
+                        continue
+                    parts.append("t%g %s/%s/%s/%s/%s" % (
+                        tau, fmt(avgv([fnum(p.get("fr")) for p in ps])), fmt(avgv([fnum(p.get("raw_feasible")) for p in ps])),
+                        fmt(avgv([fnum(p.get("gmin_mean")) for p in ps]), 2), fmt(avgv([fnum(p.get("rho_mean")) for p in ps]), 3),
+                        fmt(avgv([fnum(p.get("no_route_count")) for p in ps]), 1)))
+                if parts:
+                    print("%-5s %-8s %s" % (proto, m, " | ".join(parts)))
+    elif part == "top":
         # compact top: counts, coverage, LOCO N=2000, within N=2000, baselines N=2000 (<=45 lines)
         print(L[1]); print(L[2]); print("")
         print("-- LOCO N=2000 (mean over seeds 0,1,2): RMSE+-std / MAE / F1@5/8/10 ; macro RMSE --")
