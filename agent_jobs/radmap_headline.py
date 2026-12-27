@@ -2,6 +2,8 @@
 
 Reads work/radmap/tables/{runs,aggregate,planning}.csv, writes work/radmap/tables/headline_summary.md,
 and prints a <=55-line summary as the last output (so the truncated job Result is self-contained).
+--part plan2000 prints the N=2000 planning-aware table as a city-equal macro (each city group's
+mean first, then the mean over cities; blank cells ignored within a city).
 """
 import os, sys, csv, json, time
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -79,14 +81,26 @@ def main():
             L.append("%-8s %s" % (m, " ; ".join(parts)))
     # ---------- planning-aware macro (per city rows + macro if present)
     L.append("")
-    L.append("-- planning-aware (mean over groups; FR / raw / gmin_mean dB / rho_mean / no_route_mean) --")
+    L.append("-- planning-aware (city-equal macro over groups; FR / raw / gmin_mean dB / rho_mean / no_route_mean) --")
     pidx = {}
     for p in plan:
         key = (p["model_row"], p["protocol"], p["city"], int(p["N"]), float(p["tau"]))
         pidx.setdefault(key, []).append(p)
+
     def avg(vals):
         v = [x for x in vals if x is not None]
         return sum(v) / len(v) if v else None
+
+    def city_macro(ps, key):
+        by_city = {}
+        for p in ps:
+            v = fnum(p.get(key))
+            if v is None:
+                continue
+            by_city.setdefault(p["city"], []).append(v)
+        means = [sum(v) / len(v) for v in by_city.values()]
+        return sum(means) / len(means) if means else None
+
     for N in (2000, 1000, 4000):
         for proto in ("loco", "within"):
             lines = []
@@ -96,9 +110,9 @@ def main():
                     ps = [p for (mm, pp, cc, nn, tt), lst in pidx.items() if mm == m and pp == proto and nn == N and tt == tau for p in lst]
                     if not ps:
                         continue
-                    fr = avg([fnum(p.get("fr")) for p in ps]); raw = avg([fnum(p.get("raw_feasible")) for p in ps])
-                    gm = avg([fnum(p.get("gmin_mean")) for p in ps]); rho = avg([fnum(p.get("rho_mean")) for p in ps])
-                    nr = avg([fnum(p.get("no_route_count")) for p in ps])
+                    fr = city_macro(ps, "fr"); raw = city_macro(ps, "raw_feasible")
+                    gm = city_macro(ps, "gmin_mean"); rho = city_macro(ps, "rho_mean")
+                    nr = city_macro(ps, "no_route_count")
                     vals.append("t%g %s/%s/%s/%s/%s" % (tau, fmt(fr), fmt(raw), fmt(gm, 2), fmt(rho, 3), fmt(nr, 1)))
                 if vals:
                     lines.append("%-8s %s" % (m, " | ".join(vals)))
@@ -124,10 +138,8 @@ def main():
         if a == "--part" and i + 1 < len(sys.argv) - 1:
             part = sys.argv[i + 2]
     if part == "plan2000":
-        def avgv(vals):
-            v = [x for x in vals if x is not None]
-            return sum(v) / len(v) if v else None
-        print("-- planning-aware N=2000, macro over city groups: tau -> FR/raw/gmin_dB/rho/no_route --")
+        print("-- planning-aware N=2000, city-equal macro over city groups: tau -> FR/raw/gmin_dB/rho/no_route --")
+        over = []
         for proto in ("loco", "within"):
             for m in MODELS:
                 parts = []
@@ -135,12 +147,17 @@ def main():
                     ps = [p for (mm, pp, cc, nn, tt), lst in pidx.items() if mm == m and pp == proto and nn == 2000 and tt == tau for p in lst]
                     if not ps:
                         continue
+                    rho_m = city_macro(ps, "rho_mean")
                     parts.append("t%g %s/%s/%s/%s/%s" % (
-                        tau, fmt(avgv([fnum(p.get("fr")) for p in ps])), fmt(avgv([fnum(p.get("raw_feasible")) for p in ps])),
-                        fmt(avgv([fnum(p.get("gmin_mean")) for p in ps]), 2), fmt(avgv([fnum(p.get("rho_mean")) for p in ps]), 3),
-                        fmt(avgv([fnum(p.get("no_route_count")) for p in ps]), 1)))
+                        tau, fmt(city_macro(ps, "fr")), fmt(city_macro(ps, "raw_feasible")),
+                        fmt(city_macro(ps, "gmin_mean"), 2), fmt(rho_m, 3),
+                        fmt(city_macro(ps, "no_route_count"), 1)))
+                    if rho_m is not None and rho_m > 1.05:
+                        over.append("%s %s tau=%g rho=%.3f" % (proto, m, tau, rho_m))
                 if parts:
                     print("%-5s %-8s %s" % (proto, m, " | ".join(parts)))
+        print("city-equal macro cells with rho_mean > 1.05: %d%s" % (
+            len(over), (" | " + "; ".join(over)) if over else ""))
     elif part == "top":
         # compact top: counts, coverage, LOCO N=2000, within N=2000, baselines N=2000 (<=45 lines)
         print(L[1]); print(L[2]); print("")
