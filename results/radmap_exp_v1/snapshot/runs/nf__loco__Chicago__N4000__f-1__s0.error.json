@@ -1,0 +1,5 @@
+{
+ "run_id": "nf__loco__Chicago__N4000__f-1__s0",
+ "error": "FileNotFoundError('C:\\\\Users\\\\Heictor\\\\.notion-job-runner\\\\work\\\\radmap\\\\inputs\\\\radmap_inputs_v1.0_Chicago_4000.npz')",
+ "traceback": "Traceback (most recent call last):\n  File \"D:\\Documets\\GitHub\\6G-propagation-modeling\\agent_jobs\\radmap_train.py\", line 711, in main\n    status, res = run_one(spec)\n                  ~~~~~~~^^^^^^\n  File \"D:\\Documets\\GitHub\\6G-propagation-modeling\\agent_jobs\\radmap_train.py\", line 621, in run_one\n    src_vols, tgt, calib_mask = prepare_run(spec, seed)\n                                ~~~~~~~~~~~^^^^^^^^^^^^\n  File \"D:\\Documets\\GitHub\\6G-propagation-modeling\\agent_jobs\\radmap_train.py\", line 585, in prepare_run\n    tgt = load_npz(city, N)\n  File \"D:\\Documets\\GitHub\\6G-propagation-modeling\\agent_jobs\\radmap_train.py\", line 51, in load_npz\n    raise FileNotFoundError(p)\nFileNotFoundError: C:\\Users\\Heictor\\.notion-job-runner\\work\\radmap\\inputs\\radmap_inputs_v1.0_Chicago_4000.npz\n"
+}
