@@ -1,6 +1,6 @@
 """radmap_train.py — training, evaluation and result recording for all learned models + 2D U-Net.
 
-Implements TH-1 v1.0 section 3 (models), section 2 (splits/protocols), section 5 (metrics).
+Implements TH-1 v1.1 section 3 (models), section 2 (splits/protocols), section 5 (metrics).
 Telemetry: every run writes runs/<run_id>/telemetry.jsonl (config header, per-step lr/loss/grad-norm,
 per-eval val_rmse/lr/GPU memory, final summary). --rerun_done retrains runs that were completed
 before the logger existed and writes telemetry to work/radmap/telemetry_rerun/<run_id>/ without

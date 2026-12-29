@@ -1,0 +1,127 @@
+{
+  "per_altitude_data_rows": 22600,
+  "per_altitude_unique_run_ids": 398,
+  "per_altitude_profiles_keyed_run_id_model_row": 452,
+  "per_altitude_tlpinn_profiles": 108,
+  "runs_csv_rows": 452,
+  "keys_match_runs_csv": true,
+  "rows_per_profile_all_50": true,
+  "max_abs_dn_vs_n_test_voxels": 0.0,
+  "max_abs_drmse_weighted": 3.552713678800501e-15,
+  "max_abs_dmae_weighted": 1.7763568394002505e-15,
+  "note": "452 profiles x 50 layers = 22,600 data rows; 398 unique run_ids; 54 TL-PINN run_ids appear twice (model_row tlpinn0 and tlpinnft); key = (run_id, model_row).",
+  "z_grid_first_last": [
+    1.5,
+    99.5
+  ],
+  "n_layers": 50,
+  "chicago_loco_n2000_ground_n_layers_1_3": [
+    147,
+    147,
+    147
+  ],
+  "chicago_loco_n2000_n_layer_4": 4536,
+  "chicago_within_n2000_layer0_n_by_fold": [
+    39,
+    14,
+    31,
+    2,
+    61
+  ],
+  "within_n2000_layer0_n_range_by_city": {
+    "Chicago": [
+      2,
+      61
+    ],
+    "SaoPaulo": [
+      8,
+      280
+    ],
+    "Tokyo": [
+      193,
+      4594
+    ]
+  },
+  "planning_city_level_rows": 492,
+  "planning_usable_pairs_total": 7120,
+  "planning_negative_gmin_rows": 7,
+  "planning_negative_gmin_usable_pairs": 82,
+  "planning_negative_gmin_share_of_usable": 0.01152,
+  "planning_city_equal_macro_cells": 144,
+  "planning_rho_gt_1p05_cells": [
+    {
+      "model_row": "cnnt",
+      "protocol": "within",
+      "N": 4000,
+      "tau": 8.0,
+      "rho_mean": 1.478
+    },
+    {
+      "model_row": "unet3d",
+      "protocol": "within",
+      "N": 4000,
+      "tau": 8.0,
+      "rho_mean": 1.43
+    },
+    {
+      "model_row": "kriging",
+      "protocol": "within",
+      "N": 1000,
+      "tau": 8.0,
+      "rho_mean": 1.252
+    },
+    {
+      "model_row": "pifno",
+      "protocol": "loco",
+      "N": 2000,
+      "tau": 8.0,
+      "rho_mean": 1.111
+    },
+    {
+      "model_row": "tlpinn0",
+      "protocol": "loco",
+      "N": 4000,
+      "tau": 10.0,
+      "rho_mean": 1.106
+    },
+    {
+      "model_row": "tlpinnft",
+      "protocol": "loco",
+      "N": 2000,
+      "tau": 10.0,
+      "rho_mean": 1.095
+    },
+    {
+      "model_row": "tlpinnft",
+      "protocol": "loco",
+      "N": 2000,
+      "tau": 8.0,
+      "rho_mean": 1.093
+    },
+    {
+      "model_row": "cnnt",
+      "protocol": "within",
+      "N": 1000,
+      "tau": 8.0,
+      "rho_mean": 1.079
+    },
+    {
+      "model_row": "kriging",
+      "protocol": "within",
+      "N": 2000,
+      "tau": 5.0,
+      "rho_mean": 1.05
+    }
+  ],
+  "planning_macro_cells_negative_gmin": [
+    {
+      "model_row": "nf",
+      "protocol": "loco",
+      "N": 4000,
+      "tau": 8.0,
+      "gmin_mean": -0.272,
+      "fr": 0.4375,
+      "raw_feasible": 0.4375
+    }
+  ]
+}

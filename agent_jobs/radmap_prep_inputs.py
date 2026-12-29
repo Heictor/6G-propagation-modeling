@@ -130,7 +130,7 @@ def main():
     manifest_path = os.path.join(inp_dir, "radmap_inputs_manifest.json")
     manifest = load_json(manifest_path, {}) or {}
     manifest.setdefault("version", "1.0")
-    manifest["contract"] = "TH-1 v1.0"
+    manifest["contract"] = "TH-1 v1.1"
     manifest["scs_khz"] = SCS_KHZ
     manifest["n0_dbm"] = N0_DBM
     manifest["fc_hz"] = FC

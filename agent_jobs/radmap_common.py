@@ -1,6 +1,6 @@
 """Shared utilities for the cross-city 3D FR3 radio-map experiment (EXP).
 
-Contract: TH-1 v1.0, manuscript 6fb3d6db750e83ee9b0a81a4446ddc08.
+Contract: TH-1 v1.1, manuscript 6fb3d6db750e83ee9b0a81a4446ddc08.
 All paths resolve from NJR_OUT_DIR on the workstation (notion-job-runner).
 """
 import os, sys, glob, json, hashlib, math, time
