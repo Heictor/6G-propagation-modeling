@@ -1,41 +1,80 @@
 %% main_radmap_v1.tex
 %% Learning 3D FR3 radio maps that transfer between cities
-%% Elsevier elsarticle draft, Stage 3c revision (v2) addressing Reviewer 2 report R2-1 (2026-12-27)
-%% v0 kept as main_radmap_v0.tex for traceability; point-by-point response in R2_1_RESPONSE.md
+%% Elsevier CAS double-column (cas-dc) manuscript, v4 (2026-12-29): journal template, single-panel 600-dpi
+%% figures, scenario and SINR illustrations, prediction slices, model-selection rationale
+%% v3 = elsarticle preprint revision (commit 1c5489f); v0 kept as main_radmap_v0.tex for traceability
 %% Frozen tables: results/radmap_exp_v1/ at branch radmap-exp-v1, commit b79fc21
 %% Manuscript ID: RADMAP_EAAI_2026_1 (Engineering Applications of Artificial Intelligence, Elsevier)
-\documentclass[preprint,12pt]{elsarticle}
+\documentclass[a4paper,fleqn]{cas-dc}
+\usepackage[numbers,sort&compress]{natbib}
 
 \usepackage{amsmath,amssymb}
 \usepackage{graphicx}
 \usepackage{booktabs}
 \usepackage{url}
-\usepackage[hidelinks]{hyperref}
+\usepackage{xcolor}
+\hypersetup{hidelinks}
 \graphicspath{{figures/}}
-
-\journal{Engineering Applications of Artificial Intelligence}
+% CAS prints an empty ORCID note even when no IDs are supplied.
+\RenewDocumentCommand\printorcid{}{}
+% Break email addresses across lines rather than overflowing the first column.
+\ExplSyntaxOn
+\RenewDocumentCommand\printemails{}{
+  \group_begin:
+  \tex_let:D\thefootnote\relax
+  \footnotetext{\raggedright\textit{Email~addresses:}\par
+    \seq_use:Nn\g_stm_ead_seq{\par}}
+  \group_end:
+}
+\ExplSyntaxOff
+\emergencystretch=2em
+\renewcommand{\topfraction}{0.92}
+\renewcommand{\bottomfraction}{0.85}
+\renewcommand{\textfraction}{0.06}
+\renewcommand{\floatpagefraction}{0.72}
+\renewcommand{\dbltopfraction}{0.92}
+\renewcommand{\dblfloatpagefraction}{0.72}
+\setcounter{topnumber}{3}
+\setcounter{bottomnumber}{2}
+\setcounter{totalnumber}{5}
+\setcounter{dbltopnumber}{3}
+\newcommand{\paperfigure}[4]{%
+  \begin{figure}[t]
+    \centering
+    \includegraphics[width=#2\linewidth]{#1}
+    \caption{#3}
+    \label{#4}
+  \end{figure}}
+\newcommand{\widefigure}[4]{%
+  \begin{figure*}[tp]
+    \centering
+    \includegraphics[width=#2\linewidth]{#1}
+    \caption{#3}
+    \label{#4}
+  \end{figure*}}
 
 \begin{document}
 
-\begin{frontmatter}
-
-\title{Learning 3D FR3 Radio Maps that Transfer Between Cities}
-
-\author[unicamp]{Heictor A. O. Costa}
-\author[unicamp]{Fernando J. Von Zuben}
-\affiliation[unicamp]{organization={School of Electrical and Computer Engineering (FEEC), University of Campinas (UNICAMP)},
-  city={Campinas},
-  country={Brazil}}
+\shorttitle{Learning 3D FR3 radio maps that transfer between cities}
+\shortauthors{H. A. O. Costa and F. J. Von Zuben}
+\title[mode=title]{Learning 3D FR3 Radio Maps that Transfer Between Cities}
+\author[1]{Heictor A. O. Costa}
+\cormark[1]
+\ead{h290881@dac.unicamp.br}
+\author[1]{Fernando J. Von Zuben}
+\ead{vonzuben@unicamp.br}
+\affiliation[1]{organization={School of Electrical and Computer Engineering (FEEC), University of Campinas (UNICAMP)},city={Campinas},country={Brazil}}
+\cortext[1]{Corresponding author}
 
 \begin{abstract}
 Volumetric radio maps at 14~GHz are needed to plan aerial corridors in the FR3 band, yet public 3D radio-map datasets are single-band and below FR3 (UrbanRadio3D at 5.9~GHz covers 1--20~m), the SpectrumNet dataset samples three discrete heights rather than a continuous volume, and cross-city transfer tests cover 2D path-loss maps at sub-6~GHz only. To our knowledge (December 2026), no public benchmark evaluates leave-one-city-out transfer of learned volumetric SINR maps at 14~GHz or scores routes planned on predicted fields against the true field. This paper formulates that benchmark: predict the 3D SINR field of an urban scene from OpenStreetMap geometry and gNB positions at $10\times10\times2$~m over 50 altitude layers, and evaluate on a held-out city. We assemble a three-city benchmark from 14~GHz ray-traced digital twins of Chicago, S\~ao Paulo and Tokyo at 1k/2k/4k drop densities ($N=4000$: S\~ao Paulo and Tokyo) and compare five learned architectures with within-city IDW/kriging and a 2D-per-layer U-Net. Leave-one-city-out at $N=2000$ gives macro RMSE 3.239~dB (CNN-Transformer), 3.247~dB (transfer-learning network fine-tuned with 1,000 target labels), 3.371~dB (3D U-Net) and 3.469~dB (2D-per-layer U-Net, fourth of seven models with leave-one-city-out results); within-city blocks give 3D U-Net 3.100~dB. Planning-aware scoring retains 0.500--0.619 of feasible routes at 5~dB in leave-one-city-out $N=2000$, so voxel accuracy alone does not rank models for aerial corridor planning.
 \end{abstract}
 
-\begin{keyword}
+\begin{keywords}
 radio map \sep FR3 \sep 6G \sep volumetric SINR \sep neural field \sep neural operator \sep cross-city transfer
-\end{keyword}
+\end{keywords}
 
-\end{frontmatter}
+\maketitle
 
 \section{Introduction}
 
@@ -47,42 +86,40 @@ The contributions are: (i) the first leave-one-city-out benchmark, to our knowle
 
 \section{Related work}
 
-\paragraph{Volumetric and multiband radio-map learning.}
 Two-dimensional radio-map prediction with convolutional encoders and implicit neural representations is well established, including the RadioUNet benchmark \cite{levie2021radiounet} and the RadioMapSeer dataset \cite{yapar2022dataset}. The three-dimensional case is less developed. RadioDiff-3D releases the UrbanRadio3D dataset, which covers 1--20~m at 5.9~GHz, together with a generative diffusion benchmark \cite{wang2026radiodiff3d}; the SpectrumNet dataset provides multiband 3D maps at three discrete heights \cite{zhang2025spectrumnet}; UniRM is a universal large model for multiband 3D construction \cite{jiang2026unirm}; DF-3DRME estimates 3D radio maps from sparse samples with super-resolution \cite{zhu2026df3drme}; PIHG predicts multiband radio maps with physics-inspired heterogeneous graph networks \cite{jiang2026pihg}; TransfoREM applies transformers to 3D radio environment mapping \cite{reddy2026transforem}; and neural multipath fields have been proposed for 6G FR3 digital twins indoors at 7.5~GHz \cite{sanyal2026neural}. None of these reports leave-one-city-out transfer of volumetric SINR maps at 14~GHz for aerial users, and none scores planned routes on the predicted field.
 
-\paragraph{Neural operators and physics-informed surrogates.}
 Operator learning maps function spaces to function spaces and is a natural fit for a geometry-to-SINR field map. Lu et al.\ \cite{lu2026pifno} propose a physics-informed Fourier neural network with self-adaptive loss weighting for transient wave propagation, combining spectral operator layers with a physics residual. Kobayashi et al.\ \cite{kobayashi2024deeponet} evaluate deep neural operators for engineering surrogates and report zero-shot generalisation to unseen scenarios, which is the property a cross-city benchmark must test.
 
-\paragraph{Hybrid attention architectures for signal fields.}
 Lutakamale et al.\ \cite{lutakamale2024hybrid} combine a convolutional encoder, which captures local structure, with a transformer encoder, which captures global dependencies, for received-signal-strength fingerprinting in LoRaWAN. The same division of labour applies to a radio map: local building geometry is convolutional, while the relation between a voxel and a distant gNB is global.
 
-\paragraph{Transfer, generalisation and cross-city prediction.}
 Kapoor et al.\ \cite{kapoor2024transfer} couple a causal physics-informed network with transfer learning to improve generalisability across scenarios; their protocol is the structural analogue of leave-one-city-out training. Cross-city generalisation has been tested for two-dimensional path loss: Ye et al.\ \cite{ye2026crosscity} evaluate propagation-informed path-loss radiomap prediction in unseen cities at sub-6~GHz bands (900~MHz--3.5~GHz), Dempsey et al.\ \cite{dempsey2025mapbased} report six-city leave-one-city-out path-loss prediction at 449--5850~MHz, Lee and Molisch \cite{lee2024scalable} propose a scalable and generalisable path-loss map predictor, and Hayashi and Ichige \cite{hayashi2025finetuning} study configuration and data selection for fine-tuning in different geographical environments. These works are two-dimensional and sub-6~GHz; the volumetric FR3 aerial case is the gap addressed here.
 
-\paragraph{Signal-strength prediction and interference management.}
 Peng et al.\ \cite{peng2025maritime} compare machine-learning methods for wireless signal-strength prediction and show that the ranking of methods is application-dependent, which motivates a controlled head-to-head comparison on a fixed benchmark. Banaeizadeh et al.\ \cite{banaeizadeh2026codebook} study codebook-based uplink interference management for millimetre-wave cellular-connected UAVs, which is the interference regime the B0 and hybrid B2 fields represent.
 
-\paragraph{Grid-aware routing context.}
 Costa and Von Zuben \cite{costa2026grid} formulate a bi-level truck--drone routing problem in which distribution-grid feasibility and shadow pricing constrain the logistics layer. The present work supplies the radio-layer surrogate that such grid- and radio-aware planning pipelines need, and the planning-aware protocol builds on that routing work.
 
 \section{Data and benchmark}
 
-\paragraph{Digital twins.}
+The benchmark is built on three 14~GHz FR3 urban digital twins --- Chicago, S\~ao Paulo and Tokyo --- whose scenes and target field are shown in Figures~\ref{fig:scen2d}--\ref{fig:sinr-volume}. The three scenes differ in geometry and scale: Chicago is a regular street grid of large blocks and towers, S\~ao Paulo a dense diagonal pattern of high-rise clusters, and Tokyo a finer low-rise fabric crossed by rivers and parks in a domain several times wider than Chicago's. Figure~\ref{fig:scen3d} extrudes the same building footprints to the heights that build the input tensor, with the vertical axis exaggerated threefold. Figures~\ref{fig:sinr-slice} and~\ref{fig:sinr-volume} show the deposited baseline (B0) SINR field that the models learn. At the 29.5~m layer the field is strongest around the serving gNB at the local origin and is shaped by the four interfering gNBs and by building blockage; the volumetric view shows the same field as 5, 10 and 15~dB isosurfaces, which trace the street canyons and the height dependence of the field.
+
+\widefigure{Fig_Scenarios_2D.png}{1.0}{Study scenarios: plan view of the three 14~GHz FR3 urban digital twins --- (a) Chicago, (b) S\~ao Paulo, (c) Tokyo --- with building footprints over the OpenStreetMap Carto basemap; scale bars 200~m (Chicago, S\~ao Paulo) and 500~m (Tokyo). \copyright\ OpenStreetMap contributors (ODbL).}{fig:scen2d}
+
+\widefigure{Fig_Scenarios_3D.png}{1.0}{Extruded building volumes of the three scenes on the OpenStreetMap Carto floor; vertical axis exaggerated threefold, height ticks in true metres. \copyright\ OpenStreetMap contributors (ODbL).}{fig:scen3d}
+
+\widefigure{Fig_SINR_Slice_30m.png}{1.0}{Deposited baseline (B0) SINR on the 29.5~m layer (30~m slice) for the three cities, shared colour scale $-15$ to 25~dB; red star: serving gNB at the local origin, magenta stars: the four interfering gNBs. \copyright\ OpenStreetMap contributors (ODbL).}{fig:sinr-slice}
+
+\widefigure{Fig_SINR_VolumeField.png}{1.0}{Volumetric baseline (B0) SINR field for the three scenes: 5, 10 and 15~dB isosurfaces over the extruded building volumes, altitude up to 100~m. \copyright\ OpenStreetMap contributors (ODbL).}{fig:sinr-volume}
+
 Three cities are used: Chicago, S\~ao Paulo and Tokyo. Each is a 14~GHz FR3 urban digital twin built from OpenStreetMap geometry with ray tracing up to three reflections and one diffraction, a $4\times4$ serving array, a $2\times2$ receiver array, 40/43~dBm serving/interfering power, 52 resource blocks and 15~kHz subcarrier spacing ($N_0=-75.2872$~dBm). The data are deposited as record D1 \cite{costa2026d1}; the routing cases used for the planning-aware protocol come from record D2 \cite{costa2026d2}, and the software is archived as v1.0.0 \cite{costa2026software}. Building geometry is \copyright\ OpenStreetMap contributors, available under the Open Database License (ODbL); the OSM scenes are distributed as a separate ODbL-licensed bundle and are not part of the Zenodo DOI records.
 
-\paragraph{Volumetric target.}
 The target is the interpolated SINR volume on a 10~m $\times$ 10~m $\times$ 2~m grid indexed $(y,x,z)$, with 50 altitude layers spanning 1.5~m to 99.5~m in 2~m steps. Volume shapes are $72\times63\times50$ for Chicago, $95\times98\times50$ for S\~ao Paulo and $132\times229\times50$ for Tokyo; valid-voxel fractions are 0.9419, 0.9427 and 0.9591. Layers 1--3 ($z=1.5, 3.5, 5.5$~m) are structurally masked in the ground cells (Chicago: 147 valid voxels per layer versus 4,536 above); this is flagged wherever per-altitude results are discussed.
 
-\paragraph{Inputs.}
 The model input is a 26-channel tensor built from the OpenStreetMap building height raster (validated against the deposited obstacle masks to within 0.115\%, 0.454\% and 0.233\% mismatched voxels for Chicago, S\~ao Paulo and Tokyo), distance and angle maps to the serving and interfering gNBs, and an altitude channel. The serving gNB sits at the local origin $(0,0,30)$~m with four interfering gNBs. The dataset density $N$ (1,000, 2,000 or 4,000) is the number of user drops per city used to build the dense target volume (\texttt{volumeField}); the deposited user-drop SINR values on the 21-height grid are interpolated to the 50 target layers to form that volume. The sparse samples are not model inputs: none is fed to the five neural models, which receive only the geometry and gNB-derived input tensor.
 
-\paragraph{Protocols and splits.}
 Two protocols are fixed. Within-city: five spatial blocks per city, so that no test voxel is adjacent to a training voxel. Leave-one-city-out (LOCO): train on two cities and test on the third with the same preprocessing; TL-PINN receives a fixed budget of 1,000 labelled target voxels for its fine-tuning variant and zero labels for its zero-shot variant. Seeds 0--2 are run for LOCO at $N=2000$; within-city uses folds 0--4 at seed 0. The 2D-per-layer U-Net baseline is single-seed (seed 0). IDW and ordinary kriging are within-city only (40 folds, 80 rows). $N=4000$ LOCO covers S\~ao Paulo and Tokyo only, with $n_\text{source}=1$; every $N=4000$ macro in this paper is therefore a two-city macro over S\~ao Paulo and Tokyo, whereas $N=1000$ and $N=2000$ macros average three cities.
 
-\paragraph{Planning-aware protocol.}
 Thirty origin--destination pairs per city case are extracted from the released 5~dB routing checkpoints (0-based $(y,x,z)$ endpoints); the 8 and 10~dB cases reuse the 5~dB pair set because the deposit contains no T8/T10 pair coordinates, and pairs without a true-field route at $\tau$ are excluded and counted (model-independent; Table~\ref{tab:excluded}). A route is planned on the predicted field with 26-connected A* under the hard SINR threshold $\tau$, Euclidean physical edge cost, strict no-corner-cutting and deterministic voxel-index tie-breaking. The planner excludes obstacle-mask voxels (a rule documented here), and the denominator of the fraction $\rho \le 1.10$ is the finite routed pairs only. A pair with no predicted route counts as a failure for feasibility retention (FR) and raw feasibility; it is recorded as $g_{\min}=-\infty$, $\rho_L=\infty$ in failure counts, and such pairs are excluded from the $g_{\min}$ and $\rho_L$ moments in the released table and counted in \texttt{no\_route\_count}. Metrics: feasibility retention FR (fraction of usable pairs whose predicted route is feasible on the true field within the 1.10 length budget), raw feasibility (true-field feasibility ignoring the length budget), the minimum-SINR gap $g_{\min}$ (dB), the length ratio $\rho_L$ and the number of no-route pairs. All planning macro values in this paper use the \emph{city-equal macro} definition: each city group is averaged first, then over cities, and blank cells are ignored within a city. Pooled-over-pairs values are reported alongside where they differ.
 
-\paragraph{Baselines.}
 IDW uses the $k=16$ nearest samples in physical metres with power $p=2$. Ordinary kriging is local with $k=8$ nearest neighbours in scaled coordinates $(x/10,\,y/10,\,z/2)$, with an exponential variogram $\gamma(h)=c_0+c(1-e^{-3h/a})$ ($a=30$ scaled-coordinate units) fitted by weighted least squares to the empirical variogram of the sparse samples; the variogram is fitted per fold (training strips only, no leakage) rather than per city and $N$. If the fit fails, $c_0=0.05\,\mathrm{Var}(S)$, $c=0.95\,\mathrm{Var}(S)$, $a=30$.
 
 \section{Models}
@@ -93,39 +130,36 @@ IDW and ordinary kriging are computed from the sparse samples at each altitude l
 \subsection{Learned architectures}
 All five learned models receive the same input tensors, splits and optimisation budget: AdamW (lr $10^{-3}$, weight decay $10^{-4}$, gradient clipping 1.0), cosine annealing to $10^{-5}$ over the step budget, evaluation every 1,000 steps and patience of 10 evaluations. No run terminated before its step budget; the early-stopping rule therefore never truncated a run. The validation split is 10\% of the training voxels sampled uniformly at random (fixed seed per fold); the held-out strip or target city is never used for model selection.
 
-\paragraph{3D U-Net.}
-A volumetric encoder-decoder with $3\times3\times3$ kernels and skip connections predicts the SINR volume directly (10.06~M parameters, batch 2, 8,000 steps).
+The 3D U-Net is a volumetric encoder-decoder with $3\times3\times3$ kernels and skip connections that predicts the SINR volume directly (10.06~M parameters, batch 2, 8,000 steps).
 
-\paragraph{Neural field.}
-A coordinate multilayer perceptron conditioned on altitude maps $(x,y,z)$ and the geometry features to SINR (0.28~M parameters, batch 16,384, 20,000 steps), giving a continuous altitude representation.
+The neural field is a coordinate multilayer perceptron that maps $(x,y,z)$ and the geometry features to SINR (0.28~M parameters, batch 16,384, 20,000 steps), giving a continuous altitude representation.
 
-\paragraph{PI-FNO.}
-Following the operator-learning idea of Lu et al.\ \cite{lu2026pifno} as inspiration only --- their self-adaptive loss-weighting mechanism is not used --- spectral Fourier layers learn the operator from the geometry field to the SINR field. The physics loss is a free-space upper-bound penalty on line-of-sight voxels plus a line-of-sight/non-line-of-sight ranking term, with a fixed schedule $\lambda = 0.1\min(1,\text{step}/1000)$ (9.44~M parameters, batch 2, 6,000 steps).
+The PI-FNO follows the operator-learning idea of Lu et al.\ \cite{lu2026pifno} as inspiration only --- their self-adaptive loss-weighting mechanism is not used --- and its spectral Fourier layers learn the operator from the geometry field to the SINR field. The physics loss is a free-space upper-bound penalty on line-of-sight voxels plus a line-of-sight/non-line-of-sight ranking term, with a fixed schedule $\lambda = 0.1\min(1,\text{step}/1000)$ (9.44~M parameters, batch 2, 6,000 steps).
 
-\paragraph{CNN-Transformer hybrid.}
-Following Lutakamale et al.\ \cite{lutakamale2024hybrid}, a convolutional encoder extracts local features and a transformer encoder attends over the resulting tokens (2.40~M parameters, batch 16, 10,000 steps).
+The CNN-Transformer hybrid (CNN-T) follows Lutakamale et al.\ \cite{lutakamale2024hybrid}: a convolutional encoder extracts local features and a transformer encoder attends over the resulting tokens (2.40~M parameters, batch 16, 10,000 steps).
 
-\paragraph{Transfer-learning PINN.}
-Following Kapoor et al.\ \cite{kapoor2024transfer}, a physics-informed network is trained on the source cities (10,000 steps) and adapted to the target city with a fixed budget of 1,000 labelled target voxels (2,000 fine-tuning steps at lr $10^{-4}\to10^{-5}$, frozen input and first linear layers, 263,425 trainable parameters; 0.35~M parameters in total). The zero-shot variant (TL-PINN-zero) stops after source training.
+The transfer-learning PINN (TL-PINN) follows Kapoor et al.\ \cite{kapoor2024transfer}: a physics-informed network is trained on the source cities (10,000 steps) and adapted to the target city with a fixed budget of 1,000 labelled target voxels (2,000 fine-tuning steps at lr $10^{-4}\to10^{-5}$, frozen input and first linear layers, 263,425 trainable parameters; 0.35~M parameters in total). The zero-shot variant (TL-PINN-zero) stops after source training.
+
+\subsection{Why these models, and why not others}
+
+The five learned architectures were selected to cover distinct inductive biases for the geometry-to-field map, and each is anchored to a recent peer-reviewed method rather than proposed here. The 3D U-Net is the standard volumetric encoder--decoder for dense three-dimensional prediction, introduced by \c{C}i\c{c}ek et al.\ \cite{cicek2016} and established as the convolutional baseline for radio-map estimation by RadioUNet \cite{levie2021radiounet}; it tests whether local 3D convolution with a fixed receptive field is sufficient. The neural field adopts the coordinate multilayer perceptron of NeRF \cite{mildenhall2020}, which represents a volume as a continuous function of position; in radio mapping the same idea underlies the neural multipath fields of Sanyal et al.\ \cite{sanyal2026neural} for FR3 digital twins, and it tests whether a continuous altitude representation improves on the fixed 2~m layer grid. The PI-FNO adapts the physics-informed Fourier neural operator of Lu et al.\ \cite{lu2026pifno}, published in this journal, which couples spectral operator layers with a physics residual for wave propagation; operator learning has reported zero-shot generalisation to unseen engineering scenarios \cite{kobayashi2024deeponet}, which is the property a cross-city benchmark must test. The CNN-Transformer hybrid follows Lutakamale et al.\ \cite{lutakamale2024hybrid}, also in this journal, who combine a convolutional encoder with transformer attention for received-signal-strength fingerprinting; the same division of labour suits a radio map, where building geometry is local and the link to a distant gNB is global. The TL-PINN follows Kapoor et al.\ \cite{kapoor2024transfer}, in this journal, who couple a causal physics-informed network with transfer learning to improve generalisability across scenarios; it tests whether a small labelled budget in the target city closes the cross-city gap. The three baselines complete the ladder: IDW and ordinary kriging are the classical interpolation references that any learned surrogate must beat, and the 2D-per-layer U-Net isolates the value of the third dimension by keeping the same 26-channel input and a per-slice convolutional architecture.
+
+Several method families were left out on purpose. Self-organizing maps (SOMs) were not used: they are unsupervised prototype-learning methods that quantise a feature space for clustering, visualisation or dimensionality reduction, and in wireless work they have been applied to mobile location estimation from signal measurements \cite{xu2007som}, to learning in cognitive-radio systems \cite{tsagkaris2012som} and to path-loss prediction with dimensionality reduction \cite{piacentini2011}; they do not parameterise a dense geometry-to-volume regression, so under the frozen protocol they would not produce the voxel-wise fields that the RMSE, per-altitude and route-planning metrics require, and comparing them with the five models would test a different task. Generative diffusion models such as RadioDiff-3D \cite{wang2026radiodiff3d}, heterogeneous graph networks such as PIHG \cite{jiang2026pihg} and measurement-driven transformers such as TransfoREM \cite{reddy2026transforem} were excluded because they target different inputs or outputs (sparse measurements or a serving-UE position, two-dimensional maps, or three discrete heights) and therefore do not fit the geometry-only 26-channel input and the leave-one-city-out volumetric protocol; they are discussed as related work instead. General-purpose regressors such as random forests or kernel ridge regression were not included either, because they act on tabulated features and do not exploit the spatial structure of a 10~m $\times$ 10~m $\times$ 2~m volume; the interpolation baselines cover the classical side of the comparison.
 
 \section{Experimental setup}
 
-\paragraph{Compute and environment.}
 All 318 planned learned-model runs were trained on one NVIDIA RTX 3060 Ti (8~GB, driver 621.47) with PyTorch 2.7.1+cu118 from the cu118 wheel index, CUDA 11.8, numpy 2.5.5, scipy 1.18.1, h5py 3.16.0, matplotlib 3.11.2 and pandas 3.1.2. The Python interpreter version, the cuDNN version and a full \texttt{pip freeze} were not captured in the run snapshot; the package versions listed here are the complete record available (see \texttt{ENVIRONMENT.md} in the package) and are not reconstructed after the fact. The cu118 wheel index pins PyTorch 2.7.1 against CUDA 11.8.
 
-\paragraph{Run inventory and budget.}
 The frozen campaign contains 318 learned-model runs (372 learned rows because each TL-PINN run contributes a zero-shot and a fine-tuned row) plus 80 IDW/kriging baseline rows: 452 rows in \texttt{runs.csv} and 492 planning rows (164 groups $\times$ $\tau\in\{5,8,10\}$~dB). Unique run identifiers by protocol and $N$ (\texttt{runs.csv} rows, which also include IDW/kriging baseline rows, in parentheses): LOCO $N=1000$ 18 (21); LOCO $N=2000$ 48 (57); LOCO $N=4000$ 12 (14); within-city $N=1000$ 90 (135); $N=2000$ 90 (135); $N=4000$ 60 (90); Chicago $N=4000$ is excluded because its volume target does not exist and was never synthesised. Total training cost is 44.27 GPU-hours under one wall time per unique run identifier: TL-PINN is counted once, using its full-run wall time (source training plus 2,000 fine-tuning steps; 192.1~s mean), so the 54 Stage-1-only wall times recorded in the zero-shot rows (176.1~s mean) are not added; using Stage-1-only walls for TL-PINN gives 44.03 GPU-hours, and summing all 372 learned rows double-counts the 54 TL-PINN runs and gives 46.91 GPU-hours. Per-run wall time ranges from 176~s (TL-PINN-zero) to 964~s (CNN-T) (Table~\ref{tab:cost}).
 
-\paragraph{Provenance, determinism and telemetry.}
 Run-level provenance is in \texttt{manifest.csv}: git commit, script SHA-256 of the training, model and metric modules, volume SHA-256, seed, steps, best validation RMSE, wall time and output path. The manifest records a single collection-time \texttt{git\_commit} (34595042\ldots) and single script hashes for all 452 rows, while \texttt{created} spans 2026-12-24T15:28Z to 2026-12-26T23:40Z; early runs therefore predate later commits, and the commit field is collection-time, not per-run. The snapshot (commit \texttt{8a4db18}) holds 398 run result JSONs, 58 archived error logs (55 neural-field first attempts, 1 PI-FNO and 2 3D U-Net, all rerun successfully; they are not missing final data), 452 prediction files and telemetry summaries for every run (183 original + 135 rerun = 318). Telemetry reruns are logging-only and do not alter the frozen tables. AMP/cuDNN nondeterminism was observed in reruns: CNN-T LOCO Chicago $N=2000$ seed 0 best step 10,000 $\to$ 9,000 with validation RMSE 1.2266 $\to$ 1.2343~dB, and 3D U-Net within-city Chicago $N=2000$ fold 0 validation RMSE 0.145734 $\to$ 0.145973; the neural field seed 0 and PI-FNO seed 1 reproduced identically. The code strings in \texttt{radmap\_common.py}, \texttt{radmap\_train.py} and the \texttt{radmap\_prep\_inputs.py} manifest label the contract as TH-1 v1.1 (patched from v1.0 in commit \texttt{89964df}); the frozen inputs manifest itself keeps the build-time label TH-1 v1.0, while its recorded values (15~kHz, $N_0=-75.28724151261895$~dBm, raster validation present) follow the v1.1 contract. These are labels only and do not affect the frozen tables.
 
-\paragraph{Metrics.}
 Per-voxel RMSE, MAE and bias; fraction of predictions outside $[-30,40]$~dB; boundary misclassification rate at $\tau\in\{5,8,10\}$~dB (strict $<$); outage-classification F1; per-altitude RMSE and MAE for all 50 layers; and the planning-aware metrics of Section~3.
 
-\paragraph{Reproducibility package.}
-Frozen tables: \texttt{results/radmap\_exp\_v1/\{runs,aggregate,planning,per\_altitude,manifest\}.csv} on branch \texttt{radmap-exp-v1} at commit \texttt{b79fc21}. Raw run JSONs, the prediction manifest and the corrected inputs manifest are on branch \texttt{radmap-exp-snapshots} at commit \texttt{8a4db18}. The copied inputs manifest records 15~kHz subcarrier spacing, $N_0=-75.28724151261895$~dBm and the raster-validation checks; the 17 superseded $N_0$-30~kHz runs (9 PI-FNO and 8 TL-PINN, all $N=2000$) are listed by run identifier under \texttt{scs\_n0\_correction.archived\_runs}, and their per-run result files are not archived in the snapshot. Every number in this paper comes from the frozen tables at \texttt{b79fc21} and from the city-equal recomputation of \texttt{planning.csv}. Scripts: \texttt{agent\_jobs/radmap\_*.py} on \texttt{main}; the Stage 3c manuscript source, figures, scripts and documentation are at commit \texttt{89964df} on \texttt{main}; figure scripts \texttt{papers/radmap/scripts/build\_figures.py} (v2) with the frozen input hashes in \texttt{papers/radmap/data/HASHES.md}. The environment record is \texttt{ENVIRONMENT.md} (package versions above; Python version, cuDNN version and full \texttt{pip freeze} not captured). A single re-run from the repository root on a machine with the deposited data restored is:
-\begin{verbatim}
-python agent_jobs/radmap_job.py --cmd work --budget_s 200000
+The reproducibility package consists of the frozen tables, the raw run records and the scripts. Frozen tables: \texttt{results/radmap\_exp\_v1/\{runs,aggregate,planning,per\_altitude,manifest\}.csv} on branch \texttt{radmap-exp-v1} at commit \texttt{b79fc21}. Raw run JSONs, the prediction manifest and the corrected inputs manifest are on branch \texttt{radmap-exp-snapshots} at commit \texttt{8a4db18}. The copied inputs manifest records 15~kHz subcarrier spacing, $N_0=-75.28724151261895$~dBm and the raster-validation checks; the 17 superseded $N_0$-30~kHz runs (9 PI-FNO and 8 TL-PINN, all $N=2000$) are listed by run identifier under \texttt{scs\_n0\_correction.archived\_runs}, and their per-run result files are not archived in the snapshot. Every number in this paper comes from the frozen tables at \texttt{b79fc21} and from the city-equal recomputation of \texttt{planning.csv}. Scripts: \texttt{agent\_jobs/radmap\_*.py} on \texttt{main}; the Stage 3c manuscript source, figures, scripts and documentation are at commit \texttt{89964df} on \texttt{main}. The v4 single-panel figure set is at commit \texttt{ebddb56} on \texttt{main}: \texttt{papers/radmap/scripts/build\_figures.py} (v2 dashboard figures, kept for traceability), \texttt{build\_figures\_v3.py} (single-panel 600-dpi figures computed from the frozen tables), \texttt{build\_pred\_figures.py} (predicted-field slices) and the job script \texttt{agent\_jobs/radmap\_v4\_figures.py}; frozen input hashes are in \texttt{papers/radmap/data/HASHES.md}. The environment record is \texttt{ENVIRONMENT.md} (package versions above; Python version, cuDNN version and full \texttt{pip freeze} not captured). A single re-run from the repository root on a machine with the deposited data restored is:
+{\footnotesize\begin{verbatim}
+python agent_jobs/radmap_job.py --cmd work \
+    --budget_s 200000
 # or per stage:
 python agent_jobs/radmap_job.py --cmd prep
 python agent_jobs/radmap_job.py --cmd baselines
@@ -134,24 +168,17 @@ python agent_jobs/radmap_job.py --cmd plan
 python agent_jobs/radmap_job.py --cmd collect
 python agent_jobs/radmap_publish_tables.py
 python agent_jobs/radmap_snapshot.py
-\end{verbatim}
+\end{verbatim}}
 
 \section{Results}
 
 All numbers are read from the frozen tables at commit \texttt{b79fc21}. Uncertainty is reported as seed SD for LOCO $N=2000$ cells (seeds 0--2; population SD, ddof $=0$; LOCO $N=1000$ and $N=4000$ are single-seed, seed 0), fold SD for within-city cells (folds 0--4; population SD), and city-level 95\% confidence intervals ($t$ distribution, df $=2$; sample SD across the three city means) for macro averages over three cities. Planning macros are the city-equal recomputation of \texttt{planning.csv}.
 
-\begin{figure}[t]
-\centering
-\includegraphics[width=\textwidth]{Fig1_error_vs_altitude.png}
-\caption{Per-altitude RMSE (dB), $n$-weighted over seeds or folds, by city and model at $N=2000$ (top: LOCO; bottom: within-city); markers and line styles distinguish models for greyscale reproduction. Shaded band: layers 1--3 ($z=1.5$--5.5~m), structurally masked in the ground cells; LOCO Chicago has $n=147$ valid voxels per layer versus 4,536 above, and within-city Chicago layer 0 has $n=2$--61 per fold. Frozen source: \texttt{per\_altitude.csv}; plotted data: \texttt{Fig1\_per\_layer\_rmse\_data.csv}.}
-\label{fig:alt}
-\end{figure}
-
 \subsection{Leave-one-city-out transfer at $N=2000$}
 
-Table~\ref{tab:loco} and Figure~\ref{fig:loco} give the LOCO results. Macro RMSE over the three target cities is 3.239~dB for CNN-T, 3.247~dB for TL-PINN-FT (which uses 1,000 labelled target voxels and is therefore not a zero-label comparison), 3.371~dB for the 3D U-Net, 3.469~dB for the 2D-per-layer U-Net, 4.014~dB for PI-FNO, 4.252~dB for TL-PINN-zero and 5.109~dB for the neural field. CNN-T is the best zero-label learned model. Three learned models beat the 2D-per-layer U-Net baseline on the three-city LOCO macro-average: CNN-T, TL-PINN-FT and the 3D U-Net all have lower macro RMSE than the 2D-per-layer U-Net (3.469~dB), which ranks fourth of the seven models with LOCO results. (IDW and ordinary kriging are within-city baselines only and have no LOCO cell.) The 2D-per-layer U-Net is the best of the seven on FR@10 LOCO (0.547) and second of nine on within-city RMSE (3.740~dB). Seed-to-seed standard deviations are 0.006--0.233~dB, small relative to the cross-city gaps; city-level 95\% CIs of the macro are 3.42--8.58~dB wide and overlap across models (the within-city macro SD across cities is 0.44--2.03~dB). Ranking reverses by city: CNN-T is the best zero-label model in Chicago (2.336~dB) and Tokyo (4.629~dB), TL-PINN-FT is best in Chicago (1.497~dB), and the 3D U-Net is best in S\~ao Paulo (2.253~dB) and second in Chicago (2.567~dB). Tokyo is the hardest target for every model (4.629--7.097~dB). Outage F1 at 5~dB (LOCO $N=2000$ macro) is 0.750 for TL-PINN-FT, 0.740 for CNN-T, 0.725 for the 3D U-Net, 0.720 for the 2D-per-layer U-Net, 0.668 for TL-PINN-zero, 0.614 for PI-FNO and 0.508 for the neural field.
+Table~\ref{tab:loco} and Figures~\ref{fig:loco-matrix} and~\ref{fig:loco-macroci} give the LOCO results. Macro RMSE over the three target cities is 3.239~dB for CNN-T, 3.247~dB for TL-PINN-FT (which uses 1,000 labelled target voxels and is therefore not a zero-label comparison), 3.371~dB for the 3D U-Net, 3.469~dB for the 2D-per-layer U-Net, 4.014~dB for PI-FNO, 4.252~dB for TL-PINN-zero and 5.109~dB for the neural field. CNN-T is the best zero-label learned model. Three learned models beat the 2D-per-layer U-Net baseline on the three-city LOCO macro-average: CNN-T, TL-PINN-FT and the 3D U-Net all have lower macro RMSE than the 2D-per-layer U-Net (3.469~dB), which ranks fourth of the seven models with LOCO results. (IDW and ordinary kriging are within-city baselines only and have no LOCO cell.) The 2D-per-layer U-Net is the best of the seven on FR@10 LOCO (0.547) and second of nine on within-city RMSE (3.740~dB). Seed-to-seed standard deviations are 0.006--0.233~dB, small relative to the cross-city gaps; city-level 95\% CIs of the macro are 3.42--8.58~dB wide and overlap across models (the within-city macro SD across cities is 0.44--2.03~dB). Ranking reverses by city: CNN-T is the best zero-label model in Chicago (2.336~dB) and Tokyo (4.629~dB), TL-PINN-FT is best in Chicago (1.497~dB), and the 3D U-Net is best in S\~ao Paulo (2.253~dB) and second in Chicago (2.567~dB). Tokyo is the hardest target for every model (4.629--7.097~dB). Outage F1 at 5~dB (LOCO $N=2000$ macro) is 0.750 for TL-PINN-FT, 0.740 for CNN-T, 0.725 for the 3D U-Net, 0.720 for the 2D-per-layer U-Net, 0.668 for TL-PINN-zero, 0.614 for PI-FNO and 0.508 for the neural field.
 
-\begin{table}[t]
+\begin{table*}[t]
 \centering
 \caption{Leave-one-city-out, $N=2000$: RMSE (mean $\pm$ seed SD, population SD ddof $=0$, dB) per target city. Frozen source: \texttt{runs.csv}, protocol \texttt{loco}, $N=2000$. The 2D-per-layer U-Net is single-seed (seed 0). Macro is the equal-weight mean over the three cities.}
 \label{tab:loco}
@@ -168,20 +195,17 @@ TL-PINN-FT (1k target voxels) & $1.497\pm0.022$ & $3.385\pm0.038$ & $4.859\pm0.0
 2D-per-layer U-Net (seed 0) & 2.737 & 2.864 & 4.806 & 3.469 \\
 \bottomrule
 \end{tabular}
-\end{table}
+\end{table*}
 
-\begin{figure}[t]
-\centering
-\includegraphics[width=\textwidth]{Fig2_loco_matrix.png}
-\caption{Leave-one-city-out results at $N=2000$. Left: RMSE (mean $\pm$ population seed SD, ddof $=0$, dB) per model and target city; the 2D-per-layer U-Net is single-seed (seed 0, marked $\dagger$). Right: city-equal macro RMSE over the three cities with city-level 95\% CI ($t$, df $=2$; sample SD across the three city means). Frozen source: \texttt{runs.csv}.}
-\label{fig:loco}
-\end{figure}
+\paperfigure{Fig_LOCO_Matrix.png}{1.0}{Leave-one-city-out results at $N=2000$: RMSE (mean $\pm$ population seed SD, ddof $=0$, dB) per model and target city; the 2D-per-layer U-Net is single-seed (seed 0, marked $\dagger$). Frozen source: \texttt{runs.csv}.}{fig:loco-matrix}
+
+\paperfigure{Fig_LOCO_MacroCI.png}{1.0}{City-equal macro RMSE over the three cities (leave-one-city-out, $N=2000$) with city-level 95\% CI ($t$, df $=2$; sample SD across the three city means); the dotted line marks the CNN-T macro. Frozen source: \texttt{runs.csv}.}{fig:loco-macroci}
 
 \subsection{Within-city spatial blocks at $N=2000$}
 
 On within-city spatial blocks (Table~\ref{tab:within}), the 3D U-Net has the lowest macro RMSE (3.100~dB) and is best in each city (Chicago $2.744\pm0.560$, S\~ao Paulo $2.960\pm1.234$, Tokyo $3.597\pm0.945$~dB), ahead of the 2D-per-layer U-Net (3.740~dB), IDW (3.849~dB), PI-FNO (4.020~dB), CNN-T (4.052~dB), ordinary kriging (4.255~dB), the neural field (4.667~dB), TL-PINN-FT (5.320~dB) and TL-PINN-zero (5.450~dB). Held-out strips are harder than whole-city LOCO for the convolutional models (e.g.\ CNN-T Chicago $4.014\pm1.447$~dB within-city versus 2.336~dB LOCO), and TL-PINN shows large fold-to-fold variance on Chicago (SD $>4$~dB). The 3D U-Net beats IDW in all three cities at $N=2000$ (2.744 vs 3.717, 2.960 vs 3.088 and 3.597 vs 4.742~dB); IDW beats every other learned model in S\~ao Paulo and Tokyo and is beaten by several of them only in Chicago. Predictions outside the $[-30,40]$~dB range are rare for most models (within-city $N=2000$: mean 0.64\% and maximum 9.0\% for TL-PINN-zero, 0.37\% and 4.7\% for TL-PINN-FT, at most 0.04\% for the neural field, and zero for CNN-T, PI-FNO, the 3D U-Net and the 2D-per-layer U-Net); the worst within-city cell is TL-PINN-zero Chicago fold 4, with RMSE 18.40~dB zero-shot and 13.96~dB fine-tuned.
 
-\begin{table}[t]
+\begin{table*}[t]
 \centering
 \caption{Within-city spatial blocks, $N=2000$: RMSE (mean $\pm$ fold SD, population SD ddof $=0$, dB). Frozen source: \texttt{runs.csv}, protocol \texttt{within}, $N=2000$. Macro is the equal-weight mean over the three cities.}
 \label{tab:within}
@@ -200,13 +224,13 @@ TL-PINN-FT & $7.167\pm4.367$ & $3.766\pm0.745$ & $5.028\pm0.888$ & 5.320 \\
 TL-PINN-zero & $7.702\pm5.906$ & $3.752\pm0.868$ & $4.897\pm0.675$ & 5.450 \\
 \bottomrule
 \end{tabular}
-\end{table}
+\end{table*}
 
 \subsection{Sampling-density sweep}
 
 Table~\ref{tab:density} reports the density sweep. $N=4000$ macros cover S\~ao Paulo and Tokyo only (two-city), while $N=1000$ and $N=2000$ are three-city macros; on the like-for-like two-city macro the $N=4000$ rise persists for the 3D U-Net (3.604 $\to$ 3.773 $\to$ 4.759~dB LOCO), CNN-T (3.695 $\to$ 3.691 $\to$ 4.842) and the neural field (5.515 $\to$ 5.542 $\to$ 6.365), is absent for TL-PINN-FT (4.150 $\to$ 4.122 $\to$ 4.173) and small for PI-FNO (4.353 $\to$ 4.494 $\to$ 4.515). Increasing $N$ therefore does not monotonically reduce error in this benchmark, whereas IDW improves monotonically with $N$ within-city (3.892 $\to$ 3.849 $\to$ 3.615~dB) and ordinary kriging does not (4.166 $\to$ 4.255 $\to$ 4.119~dB).
 
-\begin{table}[t]
+\begin{table*}[t]
 \centering
 \caption{Sampling-density sweep: macro RMSE (dB), LOCO / within-city, for $N=1000$, 2000, 4000. $N=1000$ and $N=2000$ macros average three cities; $N=4000$ macros average S\~ao Paulo and Tokyo only (Chicago $N=4000$ does not exist), and LOCO $N=4000$ uses $n_\text{source}=1$. Frozen source: \texttt{aggregate.csv}.}
 \label{tab:density}
@@ -225,11 +249,11 @@ IDW & --- / 3.892 & --- / 3.849 & --- / 3.615 \\
 Ordinary kriging & --- / 4.166 & --- / 4.255 & --- / 4.119 \\
 \bottomrule
 \end{tabular}
-\end{table}
+\end{table*}
 
 \subsection{Planning-aware results}
 
-Table~\ref{tab:excluded} lists the excluded pairs, and Tables~\ref{tab:planloco}--\ref{tab:plancity} and Figure~\ref{fig:plan} give the planning metrics under the city-equal macro definition (each city group averaged first, then over cities; blank cells ignored within a city). In LOCO at $N=2000$ and $\tau=5$~dB, feasibility retention is 0.619 for the 3D U-Net, 0.615 for PI-FNO, 0.567 for CNN-T, 0.563 for TL-PINN-FT, 0.533 for the 2D-per-layer U-Net, 0.526 for TL-PINN-zero and 0.500 for the neural field; at $\tau=10$~dB the 2D-per-layer U-Net leads (0.547), followed by CNN-T (0.475), the 3D U-Net (0.448), the neural field (0.274), PI-FNO (0.269), TL-PINN-FT (0.230) and TL-PINN-zero (0.227). Within-city at $\tau=5$~dB CNN-T leads (0.622), ahead of the 3D U-Net (0.611), the 2D-per-layer U-Net (0.600), IDW (0.556), PI-FNO (0.544), TL-PINN-FT (0.533), TL-PINN-zero (0.522), the neural field (0.478) and kriging (0.478). Planning ranking therefore differs from RMSE ranking: PI-FNO is second at LOCO $\tau=5$~dB despite a 4.014~dB macro RMSE, and CNN-T, best on LOCO RMSE, is third on FR@5.
+Table~\ref{tab:excluded} lists the excluded pairs, and Tables~\ref{tab:planloco}--\ref{tab:plancity} and Figures~\ref{fig:fr-loco-n1000}--\ref{fig:fr-within-n4000} give the planning metrics under the city-equal macro definition (each city group averaged first, then over cities; blank cells ignored within a city). In LOCO at $N=2000$ and $\tau=5$~dB, feasibility retention is 0.619 for the 3D U-Net, 0.615 for PI-FNO, 0.567 for CNN-T, 0.563 for TL-PINN-FT, 0.533 for the 2D-per-layer U-Net, 0.526 for TL-PINN-zero and 0.500 for the neural field; at $\tau=10$~dB the 2D-per-layer U-Net leads (0.547), followed by CNN-T (0.475), the 3D U-Net (0.448), the neural field (0.274), PI-FNO (0.269), TL-PINN-FT (0.230) and TL-PINN-zero (0.227). Within-city at $\tau=5$~dB CNN-T leads (0.622), ahead of the 3D U-Net (0.611), the 2D-per-layer U-Net (0.600), IDW (0.556), PI-FNO (0.544), TL-PINN-FT (0.533), TL-PINN-zero (0.522), the neural field (0.478) and kriging (0.478). Planning ranking therefore differs from RMSE ranking: PI-FNO is second at LOCO $\tau=5$~dB despite a 4.014~dB macro RMSE, and CNN-T, best on LOCO RMSE, is third on FR@5.
 
 Raw feasibility equals FR (within 0.001) in 125 of 144 model $\times$ protocol $\times$ $N$ $\times$ $\tau$ cells; the 19 differing cells are at $\tau=8/10$~dB and reach 0.167 (TL-PINN-zero LOCO $N=4000$, $\tau=10$: FR 0.167, raw feasibility 0.333, gap 0.167). Length ratios $\bar\rho_L$ range 0.947--1.478 across the 144 city-equal macro cells, and nine cells exceed 1.05: CNN-T within-city $N=4000$ $\tau=8$ (1.478), 3D U-Net within-city $N=4000$ $\tau=8$ (1.430), kriging within-city $N=1000$ $\tau=8$ (1.252), PI-FNO LOCO $N=2000$ $\tau=8$ (1.111), TL-PINN-zero LOCO $N=4000$ $\tau=10$ (1.106), TL-PINN-FT LOCO $N=2000$ $\tau=10$ (1.095), TL-PINN-FT LOCO $N=2000$ $\tau=8$ (1.093), CNN-T within-city $N=1000$ $\tau=8$ (1.079) and kriging within-city $N=2000$ $\tau=5$ (1.050). The four $N=2000$ cells were confirmed by the independent city-equal recomputation of \texttt{planning.csv}. Length-budget failures therefore concentrate at $\tau=8$~dB and in TL-PINN-FT/PI-FNO LOCO $N=2000$.
 
@@ -237,7 +261,7 @@ The minimum-SINR gap $g_{\min}$ is signed (true-field SINR along the predicted r
 
 At $N=2000$ and $\tau=5$~dB all 30 pairs per city are usable, and per-city-group no-route counts span 0--21 (model means 7.7--13.7 of 30 across the three cities); in the $N=1000$ and $N=4000$ LOCO cells only 19--26 pairs per city are usable at $\tau=5$~dB, and mean no-route counts are 3.3--8.9 pairs per city group (individual runs 0--13).
 
-\begin{table}[t]
+\begin{table*}[t]
 \centering
 \caption{Pairs excluded for lack of a true-field route at $\tau$ (usable pairs in parentheses); model-independent. Frozen source: \texttt{planning.csv}.}
 \label{tab:excluded}
@@ -255,9 +279,9 @@ Tokyo $N=2000$ & 0 (30) & 18 (12) & 22 (8) \\
 Tokyo $N=4000$ & 11 (19) & 21 (9) & 27 (3) \\
 \bottomrule
 \end{tabular}
-\end{table}
+\end{table*}
 
-\begin{table}[t]
+\begin{table*}[t]
 \centering
 \caption{City-level rows with negative mean minimum-SINR gap $g_{\min}$ (mean over seeds or folds, dB) at $N=2000$ or $N=4000$: 7 of 384 rows, covering 82 of the 5,296 usable pairs in the 384 seed-0 rows (1.55\%). Negative $g_{\min}$ means the predicted route is, on average, below the true-field threshold $\tau$. Frozen source: \texttt{planning.csv}.}
 \label{tab:neggmin}
@@ -276,13 +300,14 @@ Neural field & LOCO Tokyo & 4000 & 8 & 9 & 8 & 0.000 & $-2.437$ \\
 2D-per-layer U-Net & within S\~ao Paulo & 4000 & 10 & 3 & 2 & 0.000 & $-0.992$ \\
 \bottomrule
 \end{tabular}
-\end{table}
+\end{table*}
 
-\begin{table}[t]
+\begin{table*}[t]
 \centering
 \caption{Planning-aware metrics, LOCO $N=2000$, city-equal macro (each city group averaged first, then over cities; blank cells ignored within a city): FR / raw feasibility / $g_{\min}$ mean (dB) / $\bar\rho_L$ / mean no-route count per city group. Frozen source: \texttt{planning.csv}.}
 \label{tab:planloco}
-\small
+\footnotesize
+\setlength{\tabcolsep}{3pt}
 \begin{tabular}{lccc}
 \toprule
 Model & $\tau=5$ dB & $\tau=8$ dB & $\tau=10$ dB \\
@@ -296,13 +321,14 @@ TL-PINN-FT & 0.563 / 0.563 / 3.988 / 0.997 / 12.0 & 0.506 / 0.517 / 3.115 / 1.09
 2D-per-layer U-Net & 0.533 / 0.533 / 3.566 / 0.991 / 11.0 & 0.700 / 0.700 / 2.549 / 1.000 / 2.7 & 0.547 / 0.547 / 2.085 / 0.978 / 2.0 \\
 \bottomrule
 \end{tabular}
-\end{table}
+\end{table*}
 
-\begin{table}[t]
+\begin{table*}[t]
 \centering
 \caption{Planning-aware metrics, within-city $N=2000$, city-equal macro: FR / raw feasibility / $g_{\min}$ mean (dB) / $\bar\rho_L$ / mean no-route count per city group. Frozen source: \texttt{planning.csv}.}
 \label{tab:planwithin}
-\small
+\footnotesize
+\setlength{\tabcolsep}{3pt}
 \begin{tabular}{lccc}
 \toprule
 Model & $\tau=5$ dB & $\tau=8$ dB & $\tau=10$ dB \\
@@ -318,13 +344,14 @@ IDW & 0.556 / 0.556 / 2.946 / 0.990 / 9.7 & 0.543 / 0.543 / 2.992 / 1.001 / 5.0 
 Ordinary kriging & 0.478 / 0.489 / 2.952 / 1.050 / 12.3 & 0.459 / 0.459 / 3.474 / 1.001 / 6.3 & 0.476 / 0.476 / 2.471 / 0.985 / 3.0 \\
 \bottomrule
 \end{tabular}
-\end{table}
+\end{table*}
 
-\begin{table}[t]
+\begin{table*}[t]
 \centering
 \caption{Per-city feasibility retention at $N=2000$, $\tau=5$~dB (mean over seeds for LOCO, over folds for within-city). Frozen source: \texttt{planning.csv}.}
 \label{tab:plancity}
-\small
+\footnotesize
+\setlength{\tabcolsep}{3pt}
 \begin{tabular}{lcccccc}
 \toprule
 Model & LOCO Chicago & LOCO S\~ao Paulo & LOCO Tokyo & Within Chicago & Within S\~ao Paulo & Within Tokyo \\
@@ -340,35 +367,55 @@ IDW & --- & --- & --- & 0.800 & 0.433 & 0.433 \\
 Ordinary kriging & --- & --- & --- & 0.767 & 0.433 & 0.233 \\
 \bottomrule
 \end{tabular}
-\end{table}
+\end{table*}
 
-\begin{figure}[t]
-\centering
-\includegraphics[width=\textwidth]{Fig3_route_feasibility.png}
-\caption{Route feasibility retention FR at $\tau=5,8,10$~dB, city-equal macro (each city group averaged first, then over cities; blank cells ignored within a city), for LOCO (top row; $N=4000$ covers S\~ao Paulo and Tokyo only) and within-city (bottom row) at $N=1000$, 2000 and 4000. Asterisks mark the nine cells of 144 with mean length ratio $\bar\rho_L>1.05$: CNN-T within-city $N=4000$ $\tau=8$ (1.478), 3D U-Net within-city $N=4000$ $\tau=8$ (1.430), kriging within-city $N=1000$ $\tau=8$ (1.252), PI-FNO LOCO $N=2000$ $\tau=8$ (1.111), TL-PINN-zero LOCO $N=4000$ $\tau=10$ (1.106), TL-PINN-FT LOCO $N=2000$ $\tau=10$ (1.095), TL-PINN-FT LOCO $N=2000$ $\tau=8$ (1.093), CNN-T within-city $N=1000$ $\tau=8$ (1.079) and kriging within-city $N=2000$ $\tau=5$ (1.050). Daggers mark the one macro cell with negative mean $g_{\min}$ (neural field LOCO $N=4000$ $\tau=8$, $-0.272$~dB). Frozen source: \texttt{planning.csv}.}
-\label{fig:plan}
-\end{figure}
+\paperfigure{Fig_FR_LOCO_N1000.png}{1.0}{Route feasibility retention FR at $\tau=5,8,10$~dB, city-equal macro (each city group averaged first, then over cities; blank cells ignored within a city), leave-one-city-out, $N=1000$. Asterisks mark cells with mean length ratio $\bar\rho_L>1.05$ (listed in the text). Frozen source: \texttt{planning.csv}.}{fig:fr-loco-n1000}
+
+\paperfigure{Fig_FR_LOCO_N2000.png}{1.0}{Route feasibility retention FR at $\tau=5,8,10$~dB, city-equal macro (each city group averaged first, then over cities; blank cells ignored within a city), leave-one-city-out, $N=2000$. Asterisks mark cells with mean length ratio $\bar\rho_L>1.05$ (listed in the text). Frozen source: \texttt{planning.csv}.}{fig:fr-loco-n2000}
+
+\paperfigure{Fig_FR_LOCO_N4000.png}{1.0}{Route feasibility retention FR at $\tau=5,8,10$~dB, city-equal macro (each city group averaged first, then over cities; blank cells ignored within a city), leave-one-city-out, $N=4000$ ($N=4000$ covers S\~ao Paulo and Tokyo only). Asterisks mark cells with mean length ratio $\bar\rho_L>1.05$ (listed in the text); the dagger (neural field, LOCO $N=4000$, $\tau=8$~dB) marks the one macro cell with negative mean $g_{\min}$. Frozen source: \texttt{planning.csv}.}{fig:fr-loco-n4000}
+
+\paperfigure{Fig_FR_Within_N1000.png}{1.0}{Route feasibility retention FR at $\tau=5,8,10$~dB, city-equal macro (each city group averaged first, then over cities; blank cells ignored within a city), within-city spatial blocks, $N=1000$. Asterisks mark cells with mean length ratio $\bar\rho_L>1.05$ (listed in the text). Frozen source: \texttt{planning.csv}.}{fig:fr-within-n1000}
+
+\paperfigure{Fig_FR_Within_N2000.png}{1.0}{Route feasibility retention FR at $\tau=5,8,10$~dB, city-equal macro (each city group averaged first, then over cities; blank cells ignored within a city), within-city spatial blocks, $N=2000$. Asterisks mark cells with mean length ratio $\bar\rho_L>1.05$ (listed in the text). Frozen source: \texttt{planning.csv}.}{fig:fr-within-n2000}
+
+\paperfigure{Fig_FR_Within_N4000.png}{1.0}{Route feasibility retention FR at $\tau=5,8,10$~dB, city-equal macro (each city group averaged first, then over cities; blank cells ignored within a city), within-city spatial blocks, $N=4000$ ($N=4000$ covers S\~ao Paulo and Tokyo only). Asterisks mark cells with mean length ratio $\bar\rho_L>1.05$ (listed in the text). Frozen source: \texttt{planning.csv}.}{fig:fr-within-n4000}
 
 \subsection{Per-altitude error profiles}
 
-Per-altitude RMSE and MAE for all 50 layers (1.5--99.5~m) and all 452 profiles are released in \texttt{per\_altitude.csv}. The file has 22,600 data rows (452 profiles $\times$ 50 layers): it covers 398 unique run identifiers, of which 54 TL-PINN run identifiers appear twice (once as TL-PINN-zero and once as TL-PINN-FT), giving 108 TL-PINN profiles. Keyed on (run identifier, model row) it holds 452 profiles of 50 layers = 22,600 rows, and the $n$-weighted per-layer RMSE and MAE reproduce the run-level values in \texttt{runs.csv} to machine precision (max $|\Delta|$ $3.6\times10^{-15}$~dB; $\sum n$ equals $n_\text{test}$ exactly for every profile). Per-layer RMSE is an $n$-weighted estimate, $\mathrm{RMSE}(z)=\sqrt{\sum_i n_i \mathrm{RMSE}_i(z)^2/\sum_i n_i}$ over seeds or folds $i$, because the valid-voxel count per layer differs across folds (within-city Chicago layer 0: $n=2$--61 per fold) and between ground and upper layers; the per-layer $n$ is included in \texttt{per\_altitude.csv} and the plotted values are in \texttt{Fig1\_per\_layer\_rmse\_data.csv}. Figure~\ref{fig:alt} shows the profiles. Error falls with height in LOCO Chicago: the $n$-weighted 3D U-Net band RMSE drops from 3.64~dB at 1.5--5.5~m to 2.20~dB at 57.5--99.5~m, and CNN-T from 3.23~dB to 1.88~dB; CNN-T has lower $n$-weighted RMSE than the 3D U-Net in 50 of 50 layers. Layers 1--3 are structurally masked in Chicago: $n=147$ valid voxels per layer versus 4,536 above, so the Chicago ground-layer values are based on 3.2\% of the voxels and are marked in the figure. Tokyo has the flattest profile and the highest error at every altitude.
+Per-altitude RMSE and MAE for all 50 layers (1.5--99.5~m) and all 452 profiles are released in \texttt{per\_altitude.csv}. The file has 22,600 data rows (452 profiles $\times$ 50 layers): it covers 398 unique run identifiers, of which 54 TL-PINN run identifiers appear twice (once as TL-PINN-zero and once as TL-PINN-FT), giving 108 TL-PINN profiles. Keyed on (run identifier, model row) it holds 452 profiles of 50 layers = 22,600 rows, and the $n$-weighted per-layer RMSE and MAE reproduce the run-level values in \texttt{runs.csv} to machine precision (max $|\Delta|$ $3.6\times10^{-15}$~dB; $\sum n$ equals $n_\text{test}$ exactly for every profile). Per-layer RMSE is an $n$-weighted estimate, $\mathrm{RMSE}(z)=\sqrt{\sum_i n_i \mathrm{RMSE}_i(z)^2/\sum_i n_i}$ over seeds or folds $i$, because the valid-voxel count per layer differs across folds (within-city Chicago layer 0: $n=2$--61 per fold) and between ground and upper layers; the per-layer $n$ is included in \texttt{per\_altitude.csv} and the plotted values are in \texttt{Fig1\_per\_layer\_rmse\_data.csv}. Figures~\ref{fig:alt-loco-chicago}--\ref{fig:alt-within-tokyo} show the profiles for each city and protocol. Error falls with height in LOCO Chicago: the $n$-weighted 3D U-Net band RMSE drops from 3.64~dB at 1.5--5.5~m to 2.20~dB at 57.5--99.5~m, and CNN-T from 3.23~dB to 1.88~dB; CNN-T has lower $n$-weighted RMSE than the 3D U-Net in 50 of 50 layers. Layers 1--3 are structurally masked in Chicago: $n=147$ valid voxels per layer versus 4,536 above, so the Chicago ground-layer values are based on 3.2\% of the voxels and are marked in the figure. Tokyo has the flattest profile and the highest error at every altitude.
+
+\paperfigure{Fig_Alt_LOCO_Chicago.png}{1.0}{Per-altitude RMSE (dB) at $N=2000$, leave-one-city-out, target city Chicago: $n$-weighted RMSE over seeds for each model at each of the 50 altitude layers (1.5--99.5~m). Shaded band: layers 1--3 ($z=1.5$--5.5~m), structurally masked in the ground cells (Chicago: $n=147$ valid voxels per layer versus 4,536 above). Frozen source: \texttt{per\_altitude.csv}; plotted data: \texttt{Fig1\_per\_layer\_rmse\_data.csv}.}{fig:alt-loco-chicago}
+
+\paperfigure{Fig_Alt_LOCO_SaoPaulo.png}{1.0}{Per-altitude RMSE (dB) at $N=2000$, leave-one-city-out, target city S\~ao Paulo: $n$-weighted RMSE over seeds for each model at each of the 50 altitude layers (1.5--99.5~m). Shaded band: layers 1--3 ($z=1.5$--5.5~m), structurally masked in the ground cells (Chicago: $n=147$ valid voxels per layer versus 4,536 above). Frozen source: \texttt{per\_altitude.csv}; plotted data: \texttt{Fig1\_per\_layer\_rmse\_data.csv}.}{fig:alt-loco-saopaulo}
+
+\paperfigure{Fig_Alt_LOCO_Tokyo.png}{1.0}{Per-altitude RMSE (dB) at $N=2000$, leave-one-city-out, target city Tokyo: $n$-weighted RMSE over seeds for each model at each of the 50 altitude layers (1.5--99.5~m). Shaded band: layers 1--3 ($z=1.5$--5.5~m), structurally masked in the ground cells (Chicago: $n=147$ valid voxels per layer versus 4,536 above). Frozen source: \texttt{per\_altitude.csv}; plotted data: \texttt{Fig1\_per\_layer\_rmse\_data.csv}.}{fig:alt-loco-tokyo}
+
+\paperfigure{Fig_Alt_Within_Chicago.png}{1.0}{Per-altitude RMSE (dB) at $N=2000$, within-city spatial blocks, city Chicago: $n$-weighted RMSE over folds for each model at each of the 50 altitude layers (1.5--99.5~m). Shaded band: layers 1--3 ($z=1.5$--5.5~m), structurally masked in the ground cells (within-city Chicago layer 0 has $n=2$--61 valid voxels per fold). Frozen source: \texttt{per\_altitude.csv}; plotted data: \texttt{Fig1\_per\_layer\_rmse\_data.csv}.}{fig:alt-within-chicago}
+
+\paperfigure{Fig_Alt_Within_SaoPaulo.png}{1.0}{Per-altitude RMSE (dB) at $N=2000$, within-city spatial blocks, city S\~ao Paulo: $n$-weighted RMSE over folds for each model at each of the 50 altitude layers (1.5--99.5~m). Shaded band: layers 1--3 ($z=1.5$--5.5~m), structurally masked in the ground cells (within-city Chicago layer 0 has $n=2$--61 valid voxels per fold). Frozen source: \texttt{per\_altitude.csv}; plotted data: \texttt{Fig1\_per\_layer\_rmse\_data.csv}.}{fig:alt-within-saopaulo}
+
+\paperfigure{Fig_Alt_Within_Tokyo.png}{1.0}{Per-altitude RMSE (dB) at $N=2000$, within-city spatial blocks, city Tokyo: $n$-weighted RMSE over folds for each model at each of the 50 altitude layers (1.5--99.5~m). Shaded band: layers 1--3 ($z=1.5$--5.5~m), structurally masked in the ground cells (within-city Chicago layer 0 has $n=2$--61 valid voxels per fold). Frozen source: \texttt{per\_altitude.csv}; plotted data: \texttt{Fig1\_per\_layer\_rmse\_data.csv}.}{fig:alt-within-tokyo}
 
 \subsection{Head-to-head ranking}
 
-Figure~\ref{fig:rank} aggregates the comparison. On seven criteria (LOCO RMSE, within-city RMSE, FR@5 LOCO, FR@5 within-city, FR@10 LOCO, seed SD and wall time) the 3D U-Net has the best mean rank (2.71 over 7 criteria), followed by CNN-T (3.43), the 2D-per-layer U-Net (3.50 over 6 criteria; seed SD is undefined for a single-seed baseline), PI-FNO (3.71), TL-PINN-FT (3.71), TL-PINN-zero (5.00) and the neural field (5.43). CNN-T ranks first on LOCO RMSE and FR@5 within-city but last on wall time; TL-PINN-FT ranks first on seed stability and second on wall time; the 2D-per-layer U-Net ranks first on FR@10 LOCO and second on within-city RMSE. Paired per-city differences against the 3D U-Net show that no model is uniformly better: CNN-T is better in Chicago (RMSE 0.231~dB lower) and Tokyo (0.665~dB lower) and worse in S\~ao Paulo (0.500~dB higher), while the reverse holds for the other architectures to varying degrees.
+Figures~\ref{fig:rank-matrix}--\ref{fig:alt-bands} aggregate the comparison. On seven criteria (LOCO RMSE, within-city RMSE, FR@5 LOCO, FR@5 within-city, FR@10 LOCO, seed SD and wall time) the 3D U-Net has the best mean rank (2.71 over 7 criteria), followed by CNN-T (3.43), the 2D-per-layer U-Net (3.50 over 6 criteria; seed SD is undefined for a single-seed baseline), PI-FNO (3.71), TL-PINN-FT (3.71), TL-PINN-zero (5.00) and the neural field (5.43). CNN-T ranks first on LOCO RMSE and FR@5 within-city but last on wall time; TL-PINN-FT ranks first on seed stability and second on wall time; the 2D-per-layer U-Net ranks first on FR@10 LOCO and second on within-city RMSE. Paired per-city differences against the 3D U-Net show that no model is uniformly better: CNN-T is better in Chicago (RMSE 0.231~dB lower) and Tokyo (0.665~dB lower) and worse in S\~ao Paulo (0.500~dB higher), while the reverse holds for the other architectures to varying degrees.
 
-\begin{figure}[t]
-\centering
-\includegraphics[width=\textwidth]{Fig4_head_to_head_ranking.png}
-\caption{Head-to-head ranking from the frozen tables. (a) Rank matrix over seven criteria (1 = best); (b) mean rank over the criteria for which a rank exists (the 2D-per-layer U-Net, single seed, has 6 criteria; hatched bar); (c) paired RMSE differences against the 3D U-Net at $N=2000$ LOCO by city (mean $\pm$ 95\% CI over seeds, $t$, df $=2$; open markers = single-seed 2D-per-layer U-Net, zero-width CI); (d) sampling-density sweep on the two-city macro (S\~ao Paulo + Tokyo; solid LOCO, dotted within-city; $N$ = user drops per city used to build the dense target volume, not model inputs); (e) altitude-band RMSE at LOCO $N=2000$ (city macro, band-weighted); band 1.5--5.5~m includes Chicago layers 1--3 ($n=147$ versus 4,536 valid voxels, 3.2\% support). Frozen sources: \texttt{runs.csv}, \texttt{planning.csv}, \texttt{per\_altitude.csv}.}
-\label{fig:rank}
-\end{figure}
+\paperfigure{Fig_Rank_Matrix.png}{1.0}{Rank matrix over seven criteria (1 = best; low = lower is better, high = higher is better): LOCO RMSE, within-city RMSE, FR@5 LOCO, FR@5 within-city, FR@10 LOCO, seed SD and wall time. The 2D-per-layer U-Net (single seed) has no seed-SD rank (---). Frozen sources: \texttt{runs.csv}, \texttt{planning.csv}, \texttt{per\_altitude.csv}.}{fig:rank-matrix}
+
+\paperfigure{Fig_Mean_Rank.png}{1.0}{Mean rank over the criteria for which a rank exists (2D-per-layer U-Net: 6 criteria, hatched). Frozen sources as in Fig.~\ref{fig:rank-matrix}.}{fig:mean-rank}
+
+\paperfigure{Fig_Paired_Differences.png}{1.0}{Paired RMSE differences against the 3D U-Net at $N=2000$ leave-one-city-out, by target city (mean $\pm$ 95\% CI over seeds, $t$, df $=2$; open markers = single-seed 2D-per-layer U-Net, zero-width CI). Frozen source: \texttt{runs.csv}.}{fig:paired-diff}
+
+\paperfigure{Fig_Density_Sweep.png}{1.0}{Sampling-density sweep on the two-city macro (S\~ao Paulo + Tokyo; solid LOCO, dotted within-city; $N$ = user drops per city used to build the dense target volume, not model inputs). Frozen sources: \texttt{runs.csv}, \texttt{aggregate.csv}.}{fig:density-sweep}
+
+\paperfigure{Fig_Altitude_Bands.png}{1.0}{Altitude-band RMSE at leave-one-city-out $N=2000$ (city macro, band-weighted); the band 1.5--5.5~m includes Chicago layers 1--3 ($n=147$ versus 4,536 valid voxels, 3.2\% support). Frozen source: \texttt{per\_altitude.csv}.}{fig:alt-bands}
 
 \subsection{Training cost}
 
 Table~\ref{tab:cost} summarises the cost telemetry. Total training cost was 44.27 GPU-hours for the 318 unique run identifiers on one RTX 3060 Ti, counting one wall time per unique run: TL-PINN is represented by its full run (source training plus 2,000 fine-tuning steps, 192.1~s mean) and the Stage-1-only wall of the zero-shot row (176.1~s mean) is not added. Using the Stage-1-only walls instead gives 44.03 GPU-hours; summing all 372 learned rows double-counts TL-PINN and gives 46.91 GPU-hours.
 
-\begin{table}[t]
+\begin{table*}[t]
 \centering
 \caption{Training cost and telemetry from \texttt{runs.csv} (318 unique run identifiers). Wall time is mean $\pm$ sample SD (ddof $=1$) over runs; TL-PINN is counted once per run (full run, including fine-tuning). Total GPU-h is one wall per unique run identifier (44.27~h); Stage-1-only TL-PINN walls give 44.03~h and summing all 372 learned rows gives 46.91~h. The 2D-per-layer U-Net is a baseline; IDW and kriging are not trained (mean wall time 0.56~s and 1.35~s).}
 \label{tab:cost}
@@ -387,7 +434,7 @@ TL-PINN-zero (Stage 1 only, not added) & 345,345 & 10,000 & $176.1\pm14.7$ & ---
 Total (318 unique run identifiers) & --- & --- & --- & 44.27 \\
 \bottomrule
 \end{tabular}
-\end{table}
+\end{table*}
 
 \section{Discussion}
 
@@ -419,7 +466,7 @@ The authors declare that they have no known competing financial interests or per
 This work was supported by Ericsson Telecomunica\c{c}\~oes Ltda. The funder had no role in study design, data collection, analysis, interpretation, or writing of the manuscript. This work was also supported by FAPESP (grants 2021/00199-8 and 2024/14328-2) and CNPq (grant 308793/2022-6).
 
 \section*{Data availability}
-The FR3 urban radio dataset (D1) is deposited at Zenodo, doi:10.5281/zenodo.24851746; the KBS routing dataset (D2) at doi:10.5281/zenodo.24851752; the software at doi:10.5281/zenodo.24851998. The benchmark splits, frozen result tables, figure scripts and manuscript source accompany this manuscript in the repository (commit \texttt{89964df} on \texttt{main}; source \texttt{papers/radmap/main\_radmap\_v1.tex}, figures \texttt{papers/radmap/figures}, scripts \texttt{papers/radmap/scripts}). The frozen tables are at commit \texttt{b79fc21} on branch \texttt{radmap-exp-v1}; raw run JSONs, the prediction manifest and the corrected inputs manifest are at commit \texttt{8a4db18} on branch \texttt{radmap-exp-snapshots}. The inputs manifest records 15~kHz subcarrier spacing, $N_0=-75.28724151261895$~dBm and the raster-validation checks; the 17 superseded $N_0$-30~kHz runs (9 PI-FNO and 8 TL-PINN, all $N=2000$) are listed by run identifier under \texttt{scs\_n0\_correction.archived\_runs}, and their per-run result files are not archived in the snapshot. The numbers reported here come from the frozen tables at \texttt{b79fc21} and the city-equal recomputation of \texttt{planning.csv}. OpenStreetMap scenes are distributed as a separate ODbL-licensed bundle (\copyright\ OpenStreetMap contributors) and are not part of the Zenodo DOI records.
+The FR3 urban radio dataset (D1) is deposited at Zenodo, doi:10.5281/zenodo.24851746; the KBS routing dataset (D2) at doi:10.5281/zenodo.24851752; the software at doi:10.5281/zenodo.24851998. The benchmark splits, frozen result tables, figure scripts and manuscript source accompany this manuscript in the repository (v4 figures at commit \texttt{ebddb56} on \texttt{main}; source \texttt{papers/radmap/main\_radmap\_v1.tex}, figures \texttt{papers/radmap/figures}, scripts \texttt{papers/radmap/scripts}). The frozen tables are at commit \texttt{b79fc21} on branch \texttt{radmap-exp-v1}; raw run JSONs, the prediction manifest and the corrected inputs manifest are at commit \texttt{8a4db18} on branch \texttt{radmap-exp-snapshots}. The inputs manifest records 15~kHz subcarrier spacing, $N_0=-75.28724151261895$~dBm and the raster-validation checks; the 17 superseded $N_0$-30~kHz runs (9 PI-FNO and 8 TL-PINN, all $N=2000$) are listed by run identifier under \texttt{scs\_n0\_correction.archived\_runs}, and their per-run result files are not archived in the snapshot. The numbers reported here come from the frozen tables at \texttt{b79fc21} and the city-equal recomputation of \texttt{planning.csv}. OpenStreetMap scenes are distributed as a separate ODbL-licensed bundle (\copyright\ OpenStreetMap contributors) and are not part of the Zenodo DOI records.
 
 \begin{thebibliography}{99}
 
@@ -440,6 +487,21 @@ L. Peng, K. Yang, J. Wu, C. Wen, T. Peng, X. Li, Machine learning methods compar
 
 \bibitem{banaeizadeh2026codebook}
 F. Banaeizadeh, M. Barbeau, J. Garcia-Alfaro, E. Kranakis, Codebook-based uplink interference management for millimeter-wave cellular-connected uncrewed autonomous vehicle networks, Engineering Applications of Artificial Intelligence 167 (2026) 113907. https://doi.org/10.1016/j.engappai.2026.113907.
+
+\bibitem{cicek2016}
+\"O. \c{C}i\c{c}ek, A. Abdulkadir, S. S. Lienkamp, T. Brox, O. Ronneberger, 3D U-Net: Learning dense volumetric segmentation from sparse annotation, in: Medical Image Computing and Computer-Assisted Intervention -- MICCAI 2016, Lecture Notes in Computer Science, Springer, 2016, pp. 424--432. https://doi.org/10.1007/978-3-319-46723-8\_49.
+
+\bibitem{mildenhall2020}
+B. Mildenhall, P. P. Srinivasan, M. Tancik, J. T. Barron, R. Ramamoorthi, R. Ng, NeRF: Representing scenes as neural radiance fields for view synthesis, in: Computer Vision -- ECCV 2020, Lecture Notes in Computer Science, Springer, 2020, pp. 405--421. https://doi.org/10.1007/978-3-030-58452-8\_24.
+
+\bibitem{xu2007som}
+S. Xu, X. Shen, J. W. Mark, J. Cai, Mobile location estimation for DS-CDMA systems using self-organizing maps, Wireless Communications and Mobile Computing 7 (3) (2007) 285--298. https://doi.org/10.1002/wcm.325.
+
+\bibitem{tsagkaris2012som}
+K. Tsagkaris, M. Bantouna, P. Demestichas, Self-organizing maps for advanced learning in cognitive radio systems, Computers \& Electrical Engineering 38 (4) (2012) 862--881. https://doi.org/10.1016/j.compeleceng.2012.03.008.
+
+\bibitem{piacentini2011}
+M. Piacentini, S. Rinaldi, Path loss prediction in urban environment using learning machines and dimensionality reduction techniques, Computational Management Science 8 (4) (2011) 371--385. https://doi.org/10.1007/s10287-010-0121-8.
 
 \bibitem{costa2026grid}
 H. A. O. Costa, F. J. Von Zuben, Grid-Aware Bi-Level Optimization for Truck--Drone Routing: Integrating Grid Feasibility and Shadow Pricing, Algorithms 19 (8) (2026) 666. https://doi.org/10.3390/a19080666.
