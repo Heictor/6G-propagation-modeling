@@ -67,7 +67,7 @@ place on that page; "TeX" = applied in `papers/radmap/main_radmap_v1.tex` (Stage
 ## Stage 3c (R2-1) corrections to Stage 3b statements
 - M4: per_altitude.csv has 22,600 data rows (452 profiles x 50 layers; 398 unique run_ids; 108 TL-PINN profiles). Corrected in the manuscript, TeX and verification report.
 - M2: total training cost is 44.27 GPU-h (one wall per unique run id; Stage-1-only TL-PINN 44.03 GPU-h); 46.91 GPU-h double-counts the 54 TL-PINN runs.
-- M3: TL-PINN-zero LOCO N=4000 tau=10 is FR 0.167 / raw 0.333 / gap 0.167; 7 city-level rows have negative mean g_min (82 of 7,120 usable pairs, 1.15%).
+- M3: TL-PINN-zero LOCO N=4000 tau=10 is FR 0.167 / raw 0.333 / gap 0.167; 7 city-level rows have negative mean g_min (82 of the 5,296 usable pairs in the 384 seed-0 rows, 1.55%).
 - M8: F3 placeholder removed; F4/F5 renumbered Fig. 3/Fig. 4; Fig. 1 uses n-weighted per-layer RMSE; all 9 rho>1.05 cells starred in Fig. 3.
 
 

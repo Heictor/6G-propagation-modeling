@@ -13,7 +13,7 @@ the former F4/F5 are renumbered Fig. 3/Fig. 4.
 | Fig. 2 | figures/Fig2_loco_matrix.png (.pdf) + Fig2_loco_matrix_data.csv | runs.csv (loco, N=2000) | final; mean ± population seed SD (ddof=0); city-level 95% CI (t, df=2); 2D-per-layer U-Net single seed |
 | Fig. 3 | figures/Fig3_route_feasibility.png (.pdf), Fig3_route_feasibility_table.png + city_equal_macro_planning.csv | planning.csv | final; 2x3 panels (LOCO/within x N=1000/2000/4000), city-equal macro; * on all 9 rho>1.05 cells; dagger on negative macro g_min cell |
 | Fig. 4 | figures/Fig4_head_to_head_ranking.png (.pdf) + Fig4_rank_matrix_data.csv | runs.csv, planning.csv, per_altitude.csv | final; rank matrix, mean rank, paired CIs (single-seed open markers), density sweep (N defined), altitude bands with Chicago ground-layer caveat |
-| — | figures/verification_report.json | all four CSVs | verification record (22,600 per_altitude rows, 398 run_ids, 7 negative-g_min rows, 82/7,120 pairs, 9 rho>1.05 cells) |
+| — | figures/verification_report.json | all four CSVs | verification record (22,600 per_altitude rows, 398 run_ids, 7 negative-g_min rows, 82/5,296 seed-0 pairs (1.55%), 9 rho>1.05 cells) |
 
 | Table | TeX label | Source |
 | --- | --- | --- |

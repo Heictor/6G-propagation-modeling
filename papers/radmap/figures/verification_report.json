@@ -43,10 +43,12 @@
     ]
   },
   "planning_city_level_rows": 492,
-  "planning_usable_pairs_total": 7120,
+  "planning_usable_pairs_total_all_rows": 7120,
+  "planning_seed0_rows": 384,
+  "planning_seed0_usable_pairs_total": 5296,
   "planning_negative_gmin_rows": 7,
   "planning_negative_gmin_usable_pairs": 82,
-  "planning_negative_gmin_share_of_usable": 0.01152,
+  "planning_negative_gmin_share_of_seed0_usable": 0.01548,
   "planning_city_equal_macro_cells": 144,
   "planning_rho_gt_1p05_cells": [
     {
