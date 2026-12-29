@@ -1,4 +1,4 @@
-,LOCO RMSE (lower = 1),Within RMSE (lower = 1),FR@5 LOCO (higher = 1),FR@5 within (higher = 1),FR@10 LOCO (higher = 1),Seed SD (lower = 1),Wall time (lower = 1),mean_rank
+,LOCO RMSE (low = 1),Within RMSE (low = 1),FR@5 LOCO (high = 1),FR@5 within (high = 1),FR@10 LOCO (high = 1),Seed SD (low = 1),Wall time (low = 1),mean_rank
 unet3d,3.0,1.0,1.0,2.0,3.0,4.0,5.0,2.7142857142857144
 cnnt,1.0,4.0,3.0,1.0,2.0,6.0,7.0,3.4285714285714284
 pifno,5.0,3.0,2.0,4.0,5.0,3.0,4.0,3.7142857142857144
