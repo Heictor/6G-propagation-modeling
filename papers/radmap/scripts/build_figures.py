@@ -108,10 +108,12 @@ def verify(data_dir, out_dir):
         "chicago_within_n2000_layer0_n_by_fold": [int(v) for v in ch_w.n.values],
         "within_n2000_layer0_n_range_by_city": layer0_ranges,
         "planning_city_level_rows": int(len(p)),
-        "planning_usable_pairs_total": int(p.n_pairs_used.sum()),
+        "planning_usable_pairs_total_all_rows": int(p.n_pairs_used.sum()),
+        "planning_seed0_rows": int(len(p[p.seed == 0])),
+        "planning_seed0_usable_pairs_total": int(p[p.seed == 0].n_pairs_used.sum()),
         "planning_negative_gmin_rows": int(len(neg)),
         "planning_negative_gmin_usable_pairs": int(neg.n_pairs_used.sum()),
-        "planning_negative_gmin_share_of_usable": round(float(neg.n_pairs_used.sum() / p.n_pairs_used.sum()), 5),
+        "planning_negative_gmin_share_of_seed0_usable": round(float(neg.n_pairs_used.sum() / p[p.seed == 0].n_pairs_used.sum()), 5),
         "planning_city_equal_macro_cells": int(len(M)),
         "planning_rho_gt_1p05_cells": rho_list,
         "planning_macro_cells_negative_gmin": [
@@ -190,12 +192,12 @@ def fig2(r, out_dir):
     for i, mk in enumerate(models):
         for j, c in enumerate(CITIES):
             mu, sd, n = st[(mk, c)]
-            txt = f"{mu:.3f} ± {sd:.3f}" if n > 1 else f"{mu:.3f} (seed 0, 1 seed)"
+            txt = f"{mu:.3f} ± {sd:.3f}" if n > 1 else f"{mu:.3f}\u2020"
             ax.text(j, i, txt, ha="center", va="center", fontsize=7.5,
                     color="white" if mu < 3.9 else "black")
     ax.set_xticks(range(3)); ax.set_xticklabels([CITY_LAB[c] for c in CITIES])
     ax.set_yticks(range(len(models))); ax.set_yticklabels([LAB[m] for m in models])
-    ax.set_title("LOCO N = 2000: RMSE mean ± seed SD (population SD, dB)")
+    ax.set_title("LOCO N = 2000: RMSE mean ± seed SD (population SD, dB)\n(\u2020 single seed, seed 0)")
     cb = fig.colorbar(im, ax=ax, fraction=0.046, pad=0.02); cb.set_label("RMSE (dB)")
     mac = M.mean(axis=1)
     ci = T95_DF2 * M.std(axis=1, ddof=1) / np.sqrt(3)
@@ -353,7 +355,9 @@ def fig4(r, pa, p, out_dir):
     mr = np.nanmean(R, axis=1)
     order = np.argsort(mr)
     axB.barh(range(len(models)), mr[order], color=[COL[models[k]] for k in order], height=0.6,
-             hatch=["//" if models[k] == "unet2d" else "" for k in order])
+             hatch=["//" if models[k] == "unet2d" else "" for k in order],
+             edgecolor=["white" if models[k] == "unet2d" else COL[models[k]] for k in order],
+             linewidth=[1.4 if models[k] == "unet2d" else 0.0 for k in order])
     for ypos, k in enumerate(order):
         axB.text(mr[k] + 0.08, ypos, f"{LAB[models[k]]}  {mr[k]:.3f}", va="center", fontsize=7.5)
     axB.set_yticks([]); axB.set_xlabel("Mean rank over available criteria"); axB.set_xlim(0, 9.0)
