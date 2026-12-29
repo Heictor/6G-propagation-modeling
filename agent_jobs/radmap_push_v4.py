@@ -5,7 +5,7 @@ Run on the laptop by the Notion Compute Jobs runner:
 
 Steps:
   1. git fetch origin && git reset --hard origin/main.
-  2. Download radmap_v4_source_package.zip from Notion file block 4453d6db-750e-8123-a4ca-00b2e8d858c9.
+  2. Download radmap_v4_source_package.zip from Notion file block 4453d6db-750e-817e-a14a-cc1de326673a.
   3. Copy papers/radmap/main_radmap_v1.tex, cas-dc.cls, cas-common.sty, cas-model2-names.bst,
      scripts/build_figures_v3.py, scripts/build_pred_figures.py and README_v4.md into the repo.
      Existing figures under papers/radmap/figures are left untouched.
@@ -14,7 +14,7 @@ Steps:
 import glob, json, os, re, shutil, subprocess, sys, tempfile, urllib.request, zipfile
 
 REPO = None
-ZIP_BLOCK = "4453d6db-750e-8123-a4ca-00b2e8d858c9"
+ZIP_BLOCK = "4453d6db-750e-817e-a14a-cc1de326673a"
 NOTION_VERSION = "2022-06-28"
 WANT = [
     ("papers/radmap/main_radmap_v1.tex", "papers/radmap/main_radmap_v1.tex"),
