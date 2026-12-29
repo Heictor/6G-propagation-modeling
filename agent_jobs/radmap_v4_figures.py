@@ -17,7 +17,7 @@ Steps:
   6. Commit papers/radmap/figures, papers/radmap/scripts and this script; push HEAD:main.
   7. Write radmap_v4_figures_status.json into NJR_OUT_DIR and print a short summary.
 """
-import glob, hashlib, json, os, re, subprocess, sys, tempfile, urllib.request
+import glob, hashlib, json, os, re, shutil, subprocess, sys, tempfile, time, urllib.request
 
 COMMIT = "b79fc21"
 RAW = "https://raw.githubusercontent.com/Heictor/6G-propagation-modeling/%s/results/radmap_exp_v1/" % COMMIT
@@ -126,13 +126,27 @@ def main():
         if not os.path.isfile(os.path.join(papers, rel)):
             print("ERROR: missing papers/radmap/%s on origin/main" % rel); sys.exit(2)
 
-    # frozen tables
+    # frozen tables: prefer the copy tracked on main (verified by SHA-256), else download with retries
     tmp = tempfile.mkdtemp(prefix="radmap_v4_")
+    local = os.path.join(repo, "results", "radmap_exp_v1")
     for name, want in TABLES.items():
         dst = os.path.join(tmp, name)
-        urllib.request.urlretrieve(RAW + name, dst)
-        got = sha256(dst)
-        if got != want:
+        src = os.path.join(local, name)
+        if os.path.isfile(src) and sha256(src) == want:
+            shutil.copy2(src, dst)
+            continue
+        last = None
+        for attempt in range(5):
+            try:
+                urllib.request.urlretrieve(RAW + name, dst)
+                last = None
+                break
+            except Exception as e:
+                last = e
+                time.sleep(5 * (attempt + 1))
+        if last is not None:
+            print("ERROR: could not fetch %s: %s" % (name, last)); sys.exit(2)
+        if sha256(dst) != want:
             print("ERROR: sha256 mismatch for", name); sys.exit(2)
     print("frozen tables verified: 5")
 
